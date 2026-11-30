@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tokyo and Kyoto Map Guide: Vintage, Sushi, Ramen, Gyoza and Bars</title>
+<meta name="description" content="A map of 241 picked places in Tokyo and Kyoto: vintage shops, sushi counters, ramen, gyoza, coffee, small bars and markets, with New Year opening notes.">
+<meta name="theme-color" content="#1f1410">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: map first, like traveltomexicocity.com. Full-bleed map, a floating title bar, category chips, and a dark warm sheet of places (bottom on phones, left rail on wide screens). One dark world by choice. */
+:root{
+  --bg:oklch(16% .03 38); --card:oklch(20% .03 38); --raise:oklch(26% .025 38);
+  --ink:oklch(93% .04 78); --muted:oklch(72% .03 70); --line:oklch(100% 0 0/.09);
+  --accent:oklch(68% .16 32); --gold:oklch(80% .13 80); --ok:oklch(78% .14 150);
+  --paper:#ece7dd; --water:#bfd3df; --park:#cfe0c3; --rail:#b9b0a2;
+  --display:"Playfair Display",Georgia,"Times New Roman",serif;
+  --body:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --rail-w:420px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+svg{display:block}
+
+#map{position:fixed;inset:0;background:var(--paper)}
+.leaflet-container{font-family:var(--body);background:var(--paper)}
+.leaflet-control-attribution{background:rgba(255,255,255,.7)!important;color:#555!important;font-size:10px}
+.leaflet-control-zoom a{background:var(--bg)!important;color:var(--ink)!important;border-color:var(--line)!important}
+
+/* top bar */
+.top{position:fixed;z-index:1000;top:10px;left:10px;right:10px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.bar{pointer-events:auto;display:flex;align-items:center;gap:10px;background:color-mix(in oklch,var(--bg) 94%,transparent);border:1px solid var(--line);border-radius:14px;padding:8px 10px 8px 12px;box-shadow:0 6px 24px rgba(0,0,0,.28)}
+.flag{flex:none;width:26px;height:18px;border-radius:3px;background:#fff;display:grid;place-items:center}
+.flag i{width:9px;height:9px;border-radius:50%;background:#bc002d;display:block}
+.ttl{min-width:0;flex:1}
+.ttl h1{font-family:var(--display);font-weight:700;font-size:17px;line-height:1.1;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl p{margin:1px 0 0;font-size:12px;color:var(--muted)}
+.seg{display:flex;background:var(--raise);border-radius:10px;padding:3px;gap:2px;flex:none}
+.seg button{padding:5px 11px;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#1b0d08}
+.cats{pointer-events:auto;display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
+.cats::-webkit-scrollbar{display:none}
+.cat{flex:none;display:inline-flex;align-items:center;gap:6px;padding:6px 11px 6px 8px;border-radius:999px;font-size:13px;font-weight:600;background:color-mix(in oklch,var(--c) 22%,#fff);color:color-mix(in oklch,var(--c) 55%,#000);border:1.5px solid color-mix(in oklch,var(--c) 55%,#fff);box-shadow:0 2px 8px rgba(0,0,0,.14)}
+.cat svg{width:16px;height:16px}
+.cat[aria-pressed="true"]{background:var(--c);color:#fff;border-color:#fff}
+
+/* sheet */
+.sheet{position:fixed;z-index:1001;left:0;right:0;bottom:0;height:56%;background:var(--bg);border-top:1px solid var(--line);border-radius:18px 18px 0 0;display:flex;flex-direction:column;box-shadow:0 -10px 30px rgba(0,0,0,.35);transition:height .22s ease}
+.sheet[data-h="peek"]{height:118px}
+.sheet[data-h="full"]{height:calc(100% - 118px)}
+.grab{flex:none;padding:8px 0 4px;display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;touch-action:none}
+.grab i{width:38px;height:4px;border-radius:2px;background:oklch(100% 0 0/.28);display:block}
+.grab span{font-size:12px;color:var(--muted)}
+.tabs{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px 12px 8px}
+.tabs button{padding:7px 0;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:color-mix(in oklch,var(--accent) 22%,var(--card));color:var(--ink);border-color:color-mix(in oklch,var(--accent) 60%,transparent)}
+.body{flex:1;min-height:0;overflow-y:auto;padding:0 12px 20px;overscroll-behavior:contain}
+.view{display:none}.view.on{display:block}
+
+.tools{display:flex;gap:8px;margin:0 0 8px}
+.tools input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+.tools input::placeholder{color:var(--muted)}
+.tg{flex:none;padding:0 11px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:12px;font-weight:700;color:var(--muted)}
+.tg[aria-pressed="true"]{color:#1b0d08;background:var(--gold);border-color:var(--gold)}
+.tg.bk[aria-pressed="true"]{background:var(--ok);border-color:var(--ok)}
+.areas{display:flex;gap:6px;overflow-x:auto;margin:0 -12px 10px;padding:0 12px 4px;scrollbar-width:none}
+.areas::-webkit-scrollbar{display:none}
+.area{flex:none;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
+.area b{font-weight:500;opacity:.7;margin-left:5px;font-variant-numeric:tabular-nums}
+.area[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+.row{display:grid;grid-template-columns:36px 1fr 10px;gap:10px;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 7px}
+.row:hover{border-color:oklch(100% 0 0/.22)}
+.ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:color-mix(in oklch,var(--c) 26%,var(--bg));color:var(--c);border:1px solid color-mix(in oklch,var(--c) 50%,transparent)}
+.ic svg{width:18px;height:18px}
+.nm{font-weight:700;font-size:15px;overflow-wrap:anywhere}
+.sub{font-size:12.5px;color:var(--muted);margin-top:1px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.tag{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:999px;margin-left:6px;vertical-align:2px}
+.tag.b{background:var(--ok);color:#0c1d12}.tag.r{background:var(--gold);color:#241803}
+.tag.m{background:color-mix(in oklch,var(--accent) 24%,transparent);color:var(--accent);border:1px solid color-mix(in oklch,var(--accent) 55%,transparent)}
+.empty{color:var(--muted);padding:18px 4px}
+
+/* detail */
+.detail{background:var(--card);border:1px solid color-mix(in oklch,var(--c) 45%,var(--line));border-radius:14px;padding:12px;margin:0 0 10px}
+.dh{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.dh .k{color:var(--c);font-weight:800;letter-spacing:.08em;text-transform:uppercase;display:inline-flex;gap:6px;align-items:center}
+.dh .k svg{width:15px;height:15px}
+.dh .sp{flex:1}
+.nav{display:flex;gap:6px}
+.nav button{width:30px;height:30px;border-radius:50%;background:var(--raise);border:1px solid var(--line);display:grid;place-items:center;font-size:15px;line-height:1}
+.detail h2{font-family:var(--display);font-size:22px;line-height:1.15;margin:8px 0 6px;text-wrap:balance}
+.detail p{margin:0 0 8px;max-width:62ch}
+.when{background:var(--raise);border-radius:10px;padding:8px 10px;font-size:13.5px}
+.when b{display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:2px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.chip.day{color:var(--ink);background:var(--raise)}
+.go{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px;border-radius:12px;background:var(--accent);color:#1b0d08;font-weight:700;text-decoration:none}
+.go svg{width:16px;height:16px}
+.approx{font-size:12px;color:var(--muted);margin:8px 0 0}
+
+/* days */
+.days{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px}
+.day{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:left;min-width:0}
+.day[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.day small{display:block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.day strong{display:block;font-family:var(--display);font-size:17px;line-height:1.15}
+.day span{display:block;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.day i{display:block;height:3px;border-radius:2px;margin-top:6px;background:var(--ok)}
+.day i.l2{background:var(--gold)}.day i.l3{background:var(--accent)}
+.plan{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 10px}
+.plan h3{font-family:var(--display);font-size:19px;margin:0 0 6px}
+.plan p{margin:0;max-width:66ch}
+.lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:14px 0 6px}
+.about p,.about li{max-width:66ch}
+.about h3{font-family:var(--display);font-size:18px;margin:16px 0 6px}
+.about ul{margin:0;padding-left:18px}
+.about li{margin:0 0 5px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stats b{display:block;font-family:var(--display);font-size:22px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+
+/* pins */
+.pin{width:30px;height:30px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);position:relative}
+.pin svg{width:15px;height:15px}
+.pin.bk{box-shadow:0 0 0 3px var(--ok),0 2px 6px rgba(0,0,0,.35)}
+.pin.rq{box-shadow:0 0 0 3px var(--gold),0 2px 6px rgba(0,0,0,.35)}
+.pin.sel{transform:scale(1.35);z-index:5}
+.pin em{display:none;position:absolute;top:33px;left:50%;transform:translateX(-50%);font-style:normal;font-size:11px;font-weight:700;white-space:nowrap;background:oklch(20% .03 38/.92);color:var(--ink);padding:2px 7px;border-radius:999px;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.z16 .pin em,.pin.sel em{display:block}
+.clu{width:36px;height:36px;border-radius:50%;background:#eaa63c;color:#2a1a04;font-weight:800;font-size:13px;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.alab{font-size:11px;font-weight:800;letter-spacing:.12em;color:#7b7265;text-transform:uppercase;white-space:nowrap;text-shadow:0 0 3px var(--paper),0 0 3px var(--paper);transform:translate(-50%,-50%);pointer-events:none}
+.slab{font-size:10px;font-weight:600;color:#8a8073;white-space:nowrap;text-shadow:0 0 2px var(--paper),0 0 2px var(--paper);transform:translate(7px,-50%);pointer-events:none;display:none}
+.z13 .slab{display:block}
+.tiles .alab,.tiles .slab{display:none}
+
+@media (min-width:960px){
+  .top{right:auto;width:calc(var(--rail-w) - 20px)}
+  .sheet,.sheet[data-h]{top:128px;bottom:0;right:auto;width:var(--rail-w);height:auto;border-radius:0 18px 0 0;border-right:1px solid var(--line)}
+  .grab{display:none}
+  .tabs{padding-top:12px}
+  #map{left:var(--rail-w)}
+  body::before{content:"";position:fixed;left:0;top:0;width:var(--rail-w);height:128px;background:var(--bg);z-index:999}
+  .bar{box-shadow:none}
+}
+@media (max-width:959px){ .leaflet-control-zoom{display:none} }
+@media (max-width:420px){ .ttl p{display:none} .days{grid-template-columns:repeat(3,1fr)} }
+@media (prefers-reduced-motion:reduce){ .sheet{transition:none} }
+/* required styles */
+
+.leaflet-pane,
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-tile-container,
+.leaflet-pane > svg,
+.leaflet-pane > canvas,
+.leaflet-zoom-box,
+.leaflet-image-layer,
+.leaflet-layer {
+	position: absolute;
+	left: 0;
+	top: 0;
+	}
+.leaflet-container {
+	overflow: hidden;
+	}
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	-webkit-user-select: none;
+	   -moz-user-select: none;
+	        user-select: none;
+	  -webkit-user-drag: none;
+	}
+/* Prevents IE11 from highlighting tiles in blue */
+.leaflet-tile::selection {
+	background: transparent;
+}
+/* Safari renders non-retina tile on retina better with this, but Chrome is worse */
+.leaflet-safari .leaflet-tile {
+	image-rendering: -webkit-optimize-contrast;
+	}
+/* hack that prevents hw layers "stretching" when loading new tiles */
+.leaflet-safari .leaflet-tile-container {
+	width: 1600px;
+	height: 1600px;
+	-webkit-transform-origin: 0 0;
+	}
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	display: block;
+	}
+/* .leaflet-container svg: reset svg max-width decleration shipped in Joomla! (joomla.org) 3.x */
+/* .leaflet-container img: map is broken in FF if you have max-width: 100% on tiles */
+.leaflet-container .leaflet-overlay-pane svg {
+	max-width: none !important;
+	max-height: none !important;
+	}
+.leaflet-container .leaflet-marker-pane img,
+.leaflet-container .leaflet-shadow-pane img,
+.leaflet-container .leaflet-tile-pane img,
+.leaflet-container img.leaflet-image-layer,
+.leaflet-container .leaflet-tile {
+	max-width: none !important;
+	max-height: none !important;
+	width: auto;
+	padding: 0;
+	}
+
+.leaflet-container img.leaflet-tile {
+	/* See: https://bugs.chromium.org/p/chromium/issues/detail?id=600120 */
+	mix-blend-mode: plus-lighter;
+}
+
+.leaflet-container.leaflet-touch-zoom {
+	-ms-touch-action: pan-x pan-y;
+	touch-action: pan-x pan-y;
+	}
+.leaflet-container.leaflet-touch-drag {
+	-ms-touch-action: pinch-zoom;
+	/* Fallback for FF which doesn't support pinch-zoom */
+	touch-action: none;
+	touch-action: pinch-zoom;
+}
+.leaflet-container.leaflet-touch-drag.leaflet-touch-zoom {
+	-ms-touch-action: none;
+	touch-action: none;
+}
+.leaflet-container {
+	-webkit-tap-highlight-color: transparent;
+}
+.leaflet-container a {
+	-webkit-tap-highlight-color: rgba(51, 181, 229, 0.4);
+}
+.leaflet-tile {
+	filter: inherit;
+	visibility: hidden;
+	}
+.leaflet-tile-loaded {
+	visibility: inherit;
+	}
+.leaflet-zoom-box {
+	width: 0;
+	height: 0;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	z-index: 800;
+	}
+/* workaround for https://bugzilla.mozilla.org/show_bug.cgi?id=888319 */
+.leaflet-overlay-pane svg {
+	-moz-user-select: none;
+	}
+
+.leaflet-pane         { z-index: 400; }
+
+.leaflet-tile-pane    { z-index: 200; }
+.leaflet-overlay-pane { z-index: 400; }
+.leaflet-shadow-pane  { z-index: 500; }
+.leaflet-marker-pane  { z-index: 600; }
+.leaflet-tooltip-pane   { z-index: 650; }
+.leaflet-popup-pane   { z-index: 700; }
+
+.leaflet-map-pane canvas { z-index: 100; }
+.leaflet-map-pane svg    { z-index: 200; }
+
+.leaflet-vml-shape {
+	width: 1px;
+	height: 1px;
+	}
+
+
+/* control positioning */
+
+.leaflet-control {
+	position: relative;
+	z-index: 800;
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+.leaflet-top,
+.leaflet-bottom {
+	position: absolute;
+	z-index: 1000;
+	pointer-events: none;
+	}
+.leaflet-top {
+	top: 0;
+	}
+.leaflet-right {
+	right: 0;
+	}
+.leaflet-bottom {
+	bottom: 0;
+	}
+.leaflet-left {
+	left: 0;
+	}
+.leaflet-control {
+	float: left;
+	clear: both;
+	}
+.leaflet-right .leaflet-control {
+	float: right;
+	}
+.leaflet-top .leaflet-control {
+	margin-top: 10px;
+	}
+.leaflet-bottom .leaflet-control {
+	margin-bottom: 10px;
+	}
+.leaflet-left .leaflet-control {
+	margin-left: 10px;
+	}
+.leaflet-right .leaflet-control {
+	margin-right: 10px;
+	}
+
+
+/* zoom and fade animations */
+
+.leaflet-fade-anim .leaflet-popup {
+	opacity: 0;
+	-webkit-transition: opacity 0.2s linear;
+	   -moz-transition: opacity 0.2s linear;
+	        transition: opacity 0.2s linear;
+	}
+.leaflet-fade-anim .leaflet-map-pane .leaflet-popup {
+	opacity: 1;
+	}
+.leaflet-zoom-animated {
+	-webkit-transform-origin: 0 0;
+	    -ms-transform-origin: 0 0;
+	        transform-origin: 0 0;
+	}
+svg.leaflet-zoom-animated {
+	will-change: transform;
+}
+
+.leaflet-zoom-anim .leaflet-zoom-animated {
+	-webkit-transition: -webkit-transform 0.25s cubic-bezier(0,0,0.25,1);
+	   -moz-transition:    -moz-transform 0.25s cubic-bezier(0,0,0.25,1);
+	        transition:         transform 0.25s cubic-bezier(0,0,0.25,1);
+	}
+.leaflet-zoom-anim .leaflet-tile,
+.leaflet-pan-anim .leaflet-tile {
+	-webkit-transition: none;
+	   -moz-transition: none;
+	        transition: none;
+	}
+
+.leaflet-zoom-anim .leaflet-zoom-hide {
+	visibility: hidden;
+	}
+
+
+/* cursors */
+
+.leaflet-interactive {
+	cursor: pointer;
+	}
+.leaflet-grab {
+	cursor: -webkit-grab;
+	cursor:    -moz-grab;
+	cursor:         grab;
+	}
+.leaflet-crosshair,
+.leaflet-crosshair .leaflet-interactive {
+	cursor: crosshair;
+	}
+.leaflet-popup-pane,
+.leaflet-control {
+	cursor: auto;
+	}
+.leaflet-dragging .leaflet-grab,
+.leaflet-dragging .leaflet-grab .leaflet-interactive,
+.leaflet-dragging .leaflet-marker-draggable {
+	cursor: move;
+	cursor: -webkit-grabbing;
+	cursor:    -moz-grabbing;
+	cursor:         grabbing;
+	}
+
+/* marker & overlays interactivity */
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-image-layer,
+.leaflet-pane > svg path,
+.leaflet-tile-container {
+	pointer-events: none;
+	}
+
+.leaflet-marker-icon.leaflet-interactive,
+.leaflet-image-layer.leaflet-interactive,
+.leaflet-pane > svg path.leaflet-interactive,
+svg.leaflet-image-layer.leaflet-interactive path {
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+
+/* visual tweaks */
+
+.leaflet-container {
+	background: #ddd;
+	outline-offset: 1px;
+	}
+.leaflet-container a {
+	color: #0078A8;
+	}
+.leaflet-zoom-box {
+	border: 2px dotted #38f;
+	background: rgba(255,255,255,0.5);
+	}
+
+
+/* general typography */
+.leaflet-container {
+	font-family: "Helvetica Neue", Arial, Helvetica, sans-serif;
+	font-size: 12px;
+	font-size: 0.75rem;
+	line-height: 1.5;
+	}
+
+
+/* general toolbar styles */
+
+.leaflet-bar {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.65);
+	border-radius: 4px;
+	}
+.leaflet-bar a {
+	background-color: #fff;
+	border-bottom: 1px solid #ccc;
+	width: 26px;
+	height: 26px;
+	line-height: 26px;
+	display: block;
+	text-align: center;
+	text-decoration: none;
+	color: black;
+	}
+.leaflet-bar a,
+.leaflet-control-layers-toggle {
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+	display: block;
+	}
+.leaflet-bar a:hover,
+.leaflet-bar a:focus {
+	background-color: #f4f4f4;
+	}
+.leaflet-bar a:first-child {
+	border-top-left-radius: 4px;
+	border-top-right-radius: 4px;
+	}
+.leaflet-bar a:last-child {
+	border-bottom-left-radius: 4px;
+	border-bottom-right-radius: 4px;
+	border-bottom: none;
+	}
+.leaflet-bar a.leaflet-disabled {
+	cursor: default;
+	background-color: #f4f4f4;
+	color: #bbb;
+	}
+
+.leaflet-touch .leaflet-bar a {
+	width: 30px;
+	height: 30px;
+	line-height: 30px;
+	}
+.leaflet-touch .leaflet-bar a:first-child {
+	border-top-left-radius: 2px;
+	border-top-right-radius: 2px;
+	}
+.leaflet-touch .leaflet-bar a:last-child {
+	border-bottom-left-radius: 2px;
+	border-bottom-right-radius: 2px;
+	}
+
+/* zoom control */
+
+.leaflet-control-zoom-in,
+.leaflet-control-zoom-out {
+	font: bold 18px 'Lucida Console', Monaco, monospace;
+	text-indent: 1px;
+	}
+
+.leaflet-touch .leaflet-control-zoom-in, .leaflet-touch .leaflet-control-zoom-out  {
+	font-size: 22px;
+	}
+
+
+/* layers control */
+
+.leaflet-control-layers {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+	background: #fff;
+	border-radius: 5px;
+	}
+.leaflet-touch .leaflet-control-layers-toggle {
+	width: 44px;
+	height: 44px;
+	}
+.leaflet-control-layers .leaflet-control-layers-list,
+.leaflet-control-layers-expanded .leaflet-control-layers-toggle {
+	display: none;
+	}
+.leaflet-control-layers-expanded .leaflet-control-layers-list {
+	display: block;
+	position: relative;
+	}
+.leaflet-control-layers-expanded {
+	padding: 6px 10px 6px 6px;
+	color: #333;
+	background: #fff;
+	}
+.leaflet-control-layers-scrollbar {
+	overflow-y: scroll;
+	overflow-x: hidden;
+	padding-right: 5px;
+	}
+.leaflet-control-layers-selector {
+	margin-top: 2px;
+	position: relative;
+	top: 1px;
+	}
+.leaflet-control-layers label {
+	display: block;
+	font-size: 13px;
+	font-size: 1.08333em;
+	}
+.leaflet-control-layers-separator {
+	height: 0;
+	border-top: 1px solid #ddd;
+	margin: 5px -10px 5px -6px;
+	}
+
+
+/* attribution and scale controls */
+
+.leaflet-container .leaflet-control-attribution {
+	background: #fff;
+	background: rgba(255, 255, 255, 0.8);
+	margin: 0;
+	}
+.leaflet-control-attribution,
+.leaflet-control-scale-line {
+	padding: 0 5px;
+	color: #333;
+	line-height: 1.4;
+	}
+.leaflet-control-attribution a {
+	text-decoration: none;
+	}
+.leaflet-control-attribution a:hover,
+.leaflet-control-attribution a:focus {
+	text-decoration: underline;
+	}
+.leaflet-attribution-flag {
+	display: inline !important;
+	vertical-align: baseline !important;
+	width: 1em;
+	height: 0.6669em;
+	}
+.leaflet-left .leaflet-control-scale {
+	margin-left: 5px;
+	}
+.leaflet-bottom .leaflet-control-scale {
+	margin-bottom: 5px;
+	}
+.leaflet-control-scale-line {
+	border: 2px solid #777;
+	border-top: none;
+	line-height: 1.1;
+	padding: 2px 5px 1px;
+	white-space: nowrap;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	background: rgba(255, 255, 255, 0.8);
+	text-shadow: 1px 1px #fff;
+	}
+.leaflet-control-scale-line:not(:first-child) {
+	border-top: 2px solid #777;
+	border-bottom: none;
+	margin-top: -2px;
+	}
+.leaflet-control-scale-line:not(:first-child):not(:last-child) {
+	border-bottom: 2px solid #777;
+	}
+
+.leaflet-touch .leaflet-control-attribution,
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	box-shadow: none;
+	}
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	border: 2px solid rgba(0,0,0,0.2);
+	background-clip: padding-box;
+	}
+
+
+/* popup */
+
+.leaflet-popup {
+	position: absolute;
+	text-align: center;
+	margin-bottom: 20px;
+	}
+.leaflet-popup-content-wrapper {
+	padding: 1px;
+	text-align: left;
+	border-radius: 12px;
+	}
+.leaflet-popup-content {
+	margin: 13px 24px 13px 20px;
+	line-height: 1.3;
+	font-size: 13px;
+	font-size: 1.08333em;
+	min-height: 1px;
+	}
+.leaflet-popup-content p {
+	margin: 17px 0;
+	margin: 1.3em 0;
+	}
+.leaflet-popup-tip-container {
+	width: 40px;
+	height: 20px;
+	position: absolute;
+	left: 50%;
+	margin-top: -1px;
+	margin-left: -20px;
+	overflow: hidden;
+	pointer-events: none;
+	}
+.leaflet-popup-tip {
+	width: 17px;
+	height: 17px;
+	padding: 1px;
+
+	margin: -10px auto 0;
+	pointer-events: auto;
+
+	-webkit-transform: rotate(45deg);
+	   -moz-transform: rotate(45deg);
+	    -ms-transform: rotate(45deg);
+	        transform: rotate(45deg);
+	}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+	background: white;
+	color: #333;
+	box-shadow: 0 3px 14px rgba(0,0,0,0.4);
+	}
+.leaflet-container a.leaflet-popup-close-button {
+	position: absolute;
+	top: 0;
+	right: 0;
+	border: none;
+	text-align: center;
+	width: 24px;
+	height: 24px;
+	font: 16px/24px Tahoma, Verdana, sans-serif;
+	color: #757575;
+	text-decoration: none;
+	background: transparent;
+	}
+.leaflet-container a.leaflet-popup-close-button:hover,
+.leaflet-container a.leaflet-popup-close-button:focus {
+	color: #585858;
+	}
+.leaflet-popup-scrolled {
+	overflow: auto;
+	}
+
+.leaflet-oldie .leaflet-popup-content-wrapper {
+	-ms-zoom: 1;
+	}
+.leaflet-oldie .leaflet-popup-tip {
+	width: 24px;
+	margin: 0 auto;
+
+	-ms-filter: "progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678)";
+	filter: progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678);
+	}
+
+.leaflet-oldie .leaflet-control-zoom,
+.leaflet-oldie .leaflet-control-layers,
+.leaflet-oldie .leaflet-popup-content-wrapper,
+.leaflet-oldie .leaflet-popup-tip {
+	border: 1px solid #999;
+	}
+
+
+/* div icon */
+
+.leaflet-div-icon {
+	background: #fff;
+	border: 1px solid #666;
+	}
+
+
+/* Tooltip */
+/* Base styles for the element that has a tooltip */
+.leaflet-tooltip {
+	position: absolute;
+	padding: 6px;
+	background-color: #fff;
+	border: 1px solid #fff;
+	border-radius: 3px;
+	color: #222;
+	white-space: nowrap;
+	-webkit-user-select: none;
+	-moz-user-select: none;
+	-ms-user-select: none;
+	user-select: none;
+	pointer-events: none;
+	box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+	}
+.leaflet-tooltip.leaflet-interactive {
+	cursor: pointer;
+	pointer-events: auto;
+	}
+.leaflet-tooltip-top:before,
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	position: absolute;
+	pointer-events: none;
+	border: 6px solid transparent;
+	background: transparent;
+	content: "";
+	}
+
+/* Directions */
+
+.leaflet-tooltip-bottom {
+	margin-top: 6px;
+}
+.leaflet-tooltip-top {
+	margin-top: -6px;
+}
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-top:before {
+	left: 50%;
+	margin-left: -6px;
+	}
+.leaflet-tooltip-top:before {
+	bottom: 0;
+	margin-bottom: -12px;
+	border-top-color: #fff;
+	}
+.leaflet-tooltip-bottom:before {
+	top: 0;
+	margin-top: -12px;
+	margin-left: -6px;
+	border-bottom-color: #fff;
+	}
+.leaflet-tooltip-left {
+	margin-left: -6px;
+}
+.leaflet-tooltip-right {
+	margin-left: 6px;
+}
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	top: 50%;
+	margin-top: -6px;
+	}
+.leaflet-tooltip-left:before {
+	right: 0;
+	margin-right: -12px;
+	border-left-color: #fff;
+	}
+.leaflet-tooltip-right:before {
+	left: 0;
+	margin-left: -12px;
+	border-right-color: #fff;
+	}
+
+/* Printing */
+
+@media print {
+	/* Prevent printers from removing background-images of controls. */
+	.leaflet-control {
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+		}
+	}
+
+.leaflet-cluster-anim .leaflet-marker-icon, .leaflet-cluster-anim .leaflet-marker-shadow {
+	-webkit-transition: -webkit-transform 0.3s ease-out, opacity 0.3s ease-in;
+	-moz-transition: -moz-transform 0.3s ease-out, opacity 0.3s ease-in;
+	-o-transition: -o-transform 0.3s ease-out, opacity 0.3s ease-in;
+	transition: transform 0.3s ease-out, opacity 0.3s ease-in;
+}
+
+.leaflet-cluster-spider-leg {
+	/* stroke-dashoffset (duration and function) should match with leaflet-marker-icon transform in order to track it exactly */
+	-webkit-transition: -webkit-stroke-dashoffset 0.3s ease-out, -webkit-stroke-opacity 0.3s ease-in;
+	-moz-transition: -moz-stroke-dashoffset 0.3s ease-out, -moz-stroke-opacity 0.3s ease-in;
+	-o-transition: -o-stroke-dashoffset 0.3s ease-out, -o-stroke-opacity 0.3s ease-in;
+	transition: stroke-dashoffset 0.3s ease-out, stroke-opacity 0.3s ease-in;
+}
+
+</style>
+</head>
+<body>
+<div id="map" aria-label="Map of places"></div>
+
+<div class="top">
+  <div class="bar">
+    <span class="flag" aria-hidden="true"><i></i></span>
+    <div class="ttl"><h1 id="cityName">Tokyo</h1><p id="cityCount"></p></div>
+    <div class="seg" role="group" aria-label="City">
+      <button type="button" id="cTokyo" aria-pressed="true">Tokyo</button>
+      <button type="button" id="cKyoto" aria-pressed="false">Kyoto</button>
+    </div>
+  </div>
+  <div class="cats" id="cats" role="group" aria-label="Categories"></div>
+</div>
+
+<section class="sheet" id="sheet" data-h="half">
+  <button class="grab" id="grab" type="button" aria-label="Resize the list"><i></i><span id="grabCount"></span></button>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tPlaces" aria-selected="true">Places</button>
+    <button type="button" role="tab" id="tDays" aria-selected="false">Days</button>
+    <button type="button" role="tab" id="tAbout" aria-selected="false">About</button>
+  </div>
+  <div class="body" id="body">
+    <div class="view on" id="vPlaces">
+      <div class="tools">
+        <input type="search" id="q" placeholder="Search places..." aria-label="Search places">
+        <button type="button" class="tg bk" id="fBooked" aria-pressed="false" title="Booked or requested only">Booked</button>
+        <button type="button" class="tg" id="fMust" aria-pressed="false" title="Must-do only">Must</button>
+      </div>
+      <div class="areas" id="areas" role="group" aria-label="Neighborhoods"></div>
+      <div id="detail"></div>
+      <div id="list"></div>
+    </div>
+    <div class="view" id="vDays">
+      <div class="days" id="dayGrid"></div>
+      <div id="dayBody"></div>
+    </div>
+    <div class="view about" id="vAbout"></div>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js"></script>
+<script>
+var DATA = {"places":[{"n":"#FFFFFFT","c":"vintage","h":"Sendagaya","a":"Harajuku & Omotesando","k":"tokyo","f":"m","t":"New plain white tees, about 70 styles. Not vintage.","w":"Sat 12 to 7 and Sun 12 to 6 only. Dec 26 or 27.","d":["26","27"],"la":35.67985,"lo":139.711,"x":1},{"n":"Chi-Chi's","c":"vintage","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"m","t":"Tokyo's Grateful Dead shop since 1985.","w":"Two sources disagree on Harajuku or Daitabashi. Check its Instagram (chichis1985) before going.","d":[],"la":35.67105,"lo":139.7062,"x":1},{"n":"weber TOKYO","c":"vintage","h":"Jinnan","a":"Shibuya & Meguro","k":"tokyo","f":"","t":"Appointment-only vintage tee specialist. 4th floor, 1-17-4 Jinnan.","w":"Appointment only. Book through the calendar link on its Instagram (weber_tokyo_). Next month's slots open on the 20th.","d":["26"],"la":35.66435,"lo":139.7,"x":1},{"n":"& BerBerJin","c":"vintage","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"Pop culture and band tees, 6,000 to 20,000 yen. Kaburagi Bldg 104, 3-26-10 Jingumae.","w":"1 to 7 PM daily.","d":["26"],"la":35.66937,"lo":139.70836,"x":0},{"n":"Laboratory BerBerJin R","c":"vintage","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"Vintage band tee collection. 3-21-22 Jingumae.","w":"12 to 7:30 PM.","d":["26"],"la":35.66917,"lo":139.70736,"x":1},{"n":"BerBerJin","c":"vintage","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"The reference shop for denim and military. 3-26-11 Jingumae.","w":"First sale Jan 2, 2 to 5 PM last year.","d":["26","2"],"la":35.66921,"lo":139.70854,"x":0},{"n":"Fake Alpha","c":"vintage","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"Collector-grade true vintage, an extension of BerBerJin.","w":"First sale Jan 2 last year.","d":["2"],"la":35.67036,"lo":139.70403,"x":1},{"n":"Step Ahead","c":"vintage","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"Band tees.","w":"","d":["26"],"la":35.67147,"lo":139.70824,"x":1},{"n":"Portration","c":"vintage","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"Gallery-like shop with band tees and 20th-century athletic wear, in an alley across from UNION Tokyo.","w":"Fits the Dec 26 tee day before weber.","d":["26"],"la":35.66788,"lo":139.70569,"x":1},{"n":"Chicago Jingumae","c":"vintage","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"Big, cheap American used clothing. The basement is a jumble of band tees, denim and military. 6-31-21 Jingumae.","w":"","d":["26"],"la":35.6685,"lo":139.70483,"x":0},{"n":"Lost Boy Tokyo","c":"vintage","h":"Shimokitazawa","a":"Shimokitazawa","k":"tokyo","f":"","t":"T-shirts only, 200 plus in stock.","w":"Closed Wednesdays, so not Dec 30.","d":["27"],"la":35.66225,"lo":139.668,"x":1},{"n":"45REVOLUTION","c":"vintage","h":"Shimokitazawa","a":"Shimokitazawa","k":"tokyo","f":"","t":"Punk band tees.","w":"","d":["27"],"la":35.66037,"lo":139.66916,"x":1},{"n":"New York Joe Exchange","c":"vintage","h":"Shimokitazawa","a":"Shimokitazawa","k":"tokyo","f":"","t":"Buy-and-trade vintage inside an old public bathhouse, tiles still on the walls. 3-26-4 Kitazawa.","w":"","d":["27"],"la":35.66395,"lo":139.66811,"x":0},{"n":"Haight & Ashbury","c":"vintage","h":"Shimokitazawa","a":"Shimokitazawa","k":"tokyo","f":"","t":"High-end, carefully picked 19th and 20th-century vintage. Expensive.","w":"","d":["27"],"la":35.66337,"lo":139.66712,"x":0},{"n":"Shimokita Garage Department","c":"vintage","h":"Shimokitazawa","a":"Shimokitazawa","k":"tokyo","f":"","t":"Indoor maze of small secondhand stalls near the station. Quick way to see a lot.","w":"","d":["27"],"la":35.66156,"lo":139.66583,"x":1},{"n":"Mad Section","c":"vintage","h":"Koenji","a":"Koenji & Nakano","k":"tokyo","f":"","t":"1980s and 90s band and skate tees.","w":"Hours not found.","d":["29"],"la":35.70615,"lo":139.6497,"x":1},{"n":"Suntrap","c":"vintage","h":"Koenji","a":"Koenji & Nakano","k":"tokyo","f":"","t":"The locals' pick for American vintage.","w":"Closed Thursdays.","d":["29"],"la":35.70369,"lo":139.6498,"x":0},{"n":"Slut","c":"vintage","h":"Koenji","a":"Koenji & Nakano","k":"tokyo","f":"","t":"American vintage at fair prices.","w":"","d":["29"],"la":35.70305,"lo":139.6485,"x":0},{"n":"Fukamidori","c":"vintage","h":"Koenji","a":"Koenji & Nakano","k":"tokyo","f":"","t":"Tee-friendly Koenji shop.","w":"","d":["29"],"la":35.70427,"lo":139.65086,"x":1},{"n":"Safari","c":"vintage","h":"Koenji","a":"Koenji & Nakano","k":"tokyo","f":"","t":"The best-known Koenji vintage name, with several specialist shops around the neighborhood. Sunshine Koenji 1F, 4-7-3 Koenji-Minami.","w":"New Year sale with a lottery last year on Jan 3.","d":["29","3"],"la":35.70325,"lo":139.64949,"x":0},{"n":"Trip Vintage Koenji","c":"vintage","h":"Koenji","a":"Koenji & Nakano","k":"tokyo","f":"","t":"Top-rated Koenji shop in recent reviews, mid prices.","w":"","d":["29"],"la":35.70546,"lo":139.64752,"x":1},{"n":"Whistler","c":"vintage","h":"Koenji","a":"Koenji & Nakano","k":"tokyo","f":"","t":"Popular Koenji vintage shop with visitors. Also listed as Chart.","w":"","d":["29"],"la":35.70657,"lo":139.65174,"x":1},{"n":"Vintage Life","c":"vintage","h":"Nakano","a":"Koenji & Nakano","k":"tokyo","f":"","t":"High-end vintage tees on the first floor of Nakano Broadway, typically 40,000 to 50,000 yen.","w":"","d":["29"],"la":35.7093,"lo":139.6657,"x":0},{"n":"Tsuribashi Pyun","c":"vintage","h":"Nogata","a":"Koenji & Nakano","k":"tokyo","f":"","t":"Owner-picked 1990s tees, rare band tees and music memorabilia. Nogata Bunka Market 1F, 5-30-5 Nogata.","w":"Weekdays 2 to 9 PM, weekends 12 to 9 PM.","d":["29"],"la":35.72075,"lo":139.6527,"x":1},{"n":"Jantiques","c":"vintage","h":"Nakameguro","a":"Shibuya & Meguro","k":"tokyo","f":"","t":"Curated, stylist-oriented. Not a tee stop.","w":"","d":["30"],"la":35.64515,"lo":139.699,"x":1},{"n":"jackpot store","c":"vintage","h":"Kabukicho","a":"Shinjuku","k":"tokyo","f":"","t":"Appointment-only designer and fashion vintage, hidden upstairs. Not a band tee shop. 3-22-12 Shinjuku.","w":"Appointment only. Request a visit through the contact form on its site. Open 3 to 7 PM.","d":["28"],"la":35.69585,"lo":139.703,"x":1},{"n":"Hundred Buyers","c":"vintage","h":"Ikebukuro","a":"Ikebukuro & North","k":"tokyo","f":"","t":"Strong on Americana tees, plus leather, Levi's and Lee, college sweats.","w":"Pair with Ramen Gokan in Ikebukuro.","d":[],"la":35.73035,"lo":139.7109,"x":1},{"n":"AMORE Archive","c":"bags","h":"Omotesando","a":"Harajuku & Omotesando","k":"tokyo","f":"m","t":"The Amore branch that lists Balenciaga, plus Hermes, Louis Vuitton, Prada and Miu Miu. B1F to 2F, 5-2 Jingumae.","w":"Free online visit booking skips the line.","d":["26"],"la":35.66625,"lo":139.7106,"x":1},{"n":"KOMEHYO VINTAGE TOKYO atelier","c":"bags","h":"Omotesando","a":"Harajuku & Omotesando","k":"tokyo","f":"m","t":"First stop for a vintage Balenciaga. In late November it listed a Nano City for 230,000 yen and a Le Dix Cartable for 100,000 yen. 5-2-14 Jingumae, not the 5-1-16 KOMEHYO.","w":"Check stock by store on komehyo.jp before going.","d":["26"],"la":35.66437,"lo":139.71176,"x":1},{"n":"KOMEHYO Shinjuku Women","c":"bags","h":"Shinjuku","a":"Shinjuku","k":"tokyo","f":"","t":"The flagship, eight floors of secondhand luxury. Most likely to have several City bags to compare. 3-5-6 Shinjuku.","w":"Fits Dec 28 before Kabuto and jackpot.","d":["28"],"la":35.69267,"lo":139.70289,"x":0},{"n":"Amore Vintage Aoyama","c":"bags","h":"Omotesando","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"Hermes, Louis Vuitton, Dior, Celine and Fendi. No Balenciaga listed. 2F, 5-1-6 Jingumae.","w":"Free online visit booking to skip the line. Closed Jan 1 to 3.","d":["26"],"la":35.6652,"lo":139.70717,"x":0},{"n":"Kindal Cat Street","c":"bags","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"Luxury vintage chain with a strong bag selection.","w":"Ginza and Shinjuku branches too.","d":["26"],"la":35.6724,"lo":139.70448,"x":1},{"n":"Atlantis Vintage","c":"bags","h":"Koenji","a":"Koenji & Nakano","k":"tokyo","f":"","t":"Designer bag boutique. People message them ahead to hold a specific bag.","w":"","d":["29"],"la":35.70298,"lo":139.64919,"x":1},{"n":"RAGTAG Harajuku","c":"bags","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"Authenticated designer resale over several floors. 6-14-2 Jingumae.","w":"","d":["26"],"la":35.66947,"lo":139.70956,"x":1},{"n":"Sushi Hashimoto","c":"sushi","h":"Shintomicho","a":"Ginza & Tsukiji","k":"tokyo","f":"m","t":"Tabelog 4.47. The big sushi meal. 40,000 to 50,000 yen.","w":"Closed Tue and Wed. Book it in your own name on OMAKASE and bring photo ID.","d":["26","27","28"],"la":35.67185,"lo":139.774,"x":1},{"n":"Sushi Miyuki","c":"sushi","h":"Shintomicho","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Tabelog 4.14. Lunch 8,800 yen, dinner 19,800 yen. Best value found.","w":"Closed Tue and Wed. OMAKASE app.","d":[],"la":35.66997,"lo":139.77516,"x":1},{"n":"Sushi Nishizaki","c":"sushi","h":"Higashi-Kitazawa","a":"Shimokitazawa","k":"tokyo","f":"","t":"Tabelog 4.36 in a residential area. 20,000 to 30,000 yen.","w":"Closed Wednesdays.","d":[],"la":35.66635,"lo":139.6735,"x":1},{"n":"Sushi Shunsuke Asagaya","c":"sushi","h":"Asagaya","a":"Koenji & Nakano","k":"tokyo","f":"","t":"Tabelog 4.32, one stop from Koenji.","w":"Closed Sundays.","d":[],"la":35.70555,"lo":139.6358,"x":1},{"n":"Kozasa Sushi","c":"sushi","h":"Shimokitazawa","a":"Shimokitazawa","k":"tokyo","f":"","t":"Tabelog 3.98, 10,000 to 15,000 yen.","w":"Closed Wed and Sun.","d":[],"la":35.66267,"lo":139.67004,"x":1},{"n":"Sakae Zushi","c":"sushi","h":"Tateishi","a":"Kiyosumi & East","k":"tokyo","f":"","t":"Standing sushi, nigiri from 100 yen. Tabelog 3.56.","w":"","d":[],"la":35.73935,"lo":139.848,"x":1},{"n":"Tachigui Sushi Akira","c":"sushi","h":"Shimbashi","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Standing sushi, Tabelog 3.65.","w":"Prepaid online booking. Closed Wednesdays.","d":[],"la":35.66725,"lo":139.7583,"x":1},{"n":"Udatsu Sushi","c":"sushi","h":"Nakameguro","a":"Shibuya & Meguro","k":"tokyo","f":"","t":"Michelin-listed counter with a creative style. A good same-day backup when the harder counters fall through. 2-48-10 Kamimeguro.","w":"OMAKASE app. Takes same-day dinner bookings made by noon, when seats are left.","d":[],"la":35.64327,"lo":139.70016,"x":1},{"n":"Yoshino Sushi Honten","c":"sushi","h":"Nihonbashi","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Classic Edomae nigiri, known as the birthplace of toro. 3-8-11 Nihonbashi.","w":"New Year hours not checked.","d":[],"la":35.68285,"lo":139.774,"x":1},{"n":"Sushi Dokoro Isseki Sanchou","c":"sushi","h":"Ginza","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Omakase counter with a late 9 PM seating.","w":"Pin is approximate. Find it on Tabelog.","d":[],"la":35.67255,"lo":139.765,"x":1},{"n":"Nemuro Hanamaru standing sushi, Ginza","c":"sushi","h":"Ginza","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Standing sushi branch of the Hokkaido chain.","w":"Walk in.","d":[],"la":35.67067,"lo":139.76616,"x":1},{"n":"Raa Menya Shima","c":"ramen","h":"Nishi-Shinjuku","a":"Shinjuku","k":"tokyo","f":"m","t":"Tabelog 4.08, first in Tokyo. Six seats.","w":"Weekdays only. Reservation only, book 8 AM the day before on TableCheck. Cash.","d":["28","29"],"la":35.69285,"lo":139.695,"x":1},{"n":"Chuka Soba Shibata","c":"ramen","h":"Komae","a":"Further out","k":"tokyo","f":"","t":"About 4.0 on Tabelog. Moved to Komae.","w":"Plain queue. Closed Thu and Sun.","d":[],"la":35.63285,"lo":139.577,"x":1},{"n":"Japanese Ramen Gokan","c":"ramen","h":"Ikebukuro","a":"Ikebukuro & North","k":"tokyo","f":"","t":"Tabelog 3.96.","w":"Reservation only, Wed to Sun.","d":["26","27"],"la":35.72847,"lo":139.71206,"x":1},{"n":"Nakiryu","c":"ramen","h":"Otsuka","a":"Ikebukuro & North","k":"tokyo","f":"","t":"Tabelog 3.88.","w":"Numbered tickets from 8 AM. Closed Sundays and holidays.","d":[],"la":35.73265,"lo":139.7281,"x":1},{"n":"Ramen Yamatoki","c":"ramen","h":"Koenji","a":"Koenji & Nakano","k":"tokyo","f":"","t":"On the Tabelog top 100. Fits the Koenji day.","w":"","d":["29"],"la":35.7075,"lo":139.64798,"x":1},{"n":"Hayashi","c":"ramen","h":"Shibuya","a":"Shibuya & Meguro","k":"tokyo","f":"","t":"Tabelog 3.77.","w":"Queue only. Closed Wed and Sun.","d":[],"la":35.66035,"lo":139.7005,"x":1},{"n":"Ginza Hachigo","c":"ramen","h":"Ginza","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Tabelog 3.95. English menu.","w":"Closed Dec 29 to Jan 3 last year, so Dec 26 or 27.","d":["26","27"],"la":35.67186,"lo":139.76283,"x":1},{"n":"Ramen Nagi Golden Gai","c":"ramen","h":"Golden Gai","a":"Shinjuku","k":"tokyo","f":"","t":"Late-night bowl after Golden Gai.","w":"Hours from an old source. Recheck.","d":["28"],"la":35.69485,"lo":139.7046,"x":1},{"n":"Fuunji","c":"ramen","h":"Yoyogi","a":"Shinjuku","k":"tokyo","f":"","t":"Tsukemen shop near Shinjuku station with a standing queue. 2-14-3 Yoyogi.","w":"","d":[],"la":35.68435,"lo":139.7005,"x":1},{"n":"Udon Shin","c":"ramen","h":"Yoyogi","a":"Shinjuku","k":"tokyo","f":"","t":"Handmade udon in a tiny shop. 2-20-16 Yoyogi.","w":"Reserve online. Omoide Yokocho is a short walk after.","d":[],"la":35.68247,"lo":139.70166,"x":1},{"n":"Kirimugiya Jinroku","c":"ramen","h":"Shinjuku","a":"Shinjuku","k":"tokyo","f":"","t":"Udon and tempura. From the Infatuation Tokyo guide.","w":"","d":[],"la":35.69185,"lo":139.7035,"x":1},{"n":"Kagura-ya","c":"ramen","h":"Kagurazaka","a":"Kanda & Palace","k":"tokyo","f":"","t":"Chicken-broth ramen. From the Infatuation Tokyo guide.","w":"Pin is approximate.","d":[],"la":35.70185,"lo":139.74,"x":1},{"n":"Aidaya","c":"ramen","h":"Okachimachi","a":"Asakusa & Ueno","k":"tokyo","f":"","t":"Tsukemen. From the Infatuation Tokyo guide. 6-1-6 Ueno.","w":"Pairs with Ameyoko.","d":["28"],"la":35.70835,"lo":139.7746,"x":1},{"n":"Okei","c":"gyoza","h":"Iidabashi","a":"Kanda & Palace","k":"tokyo","f":"","t":"On the Tabelog gyoza top 100. No reservations.","w":"5 to 8:30 PM. Closed Sundays and holidays. Queue by 4:40.","d":["29"],"la":35.70285,"lo":139.745,"x":1},{"n":"Nihao Hatagaya","c":"gyoza","h":"Hatagaya","a":"Shinjuku","k":"tokyo","f":"","t":"Tabelog 3.67.","w":"Tue to Sat from 5 PM. Book ahead.","d":[],"la":35.67785,"lo":139.676,"x":1},{"n":"Gyozabo Chohakkai","c":"gyoza","h":"Asagaya","a":"Koenji & Nakano","k":"tokyo","f":"","t":"Tabelog 3.66, next to Koenji.","w":"Closed Sun and Mon.","d":["29"],"la":35.70367,"lo":139.63696,"x":1},{"n":"Kanki honten","c":"gyoza","h":"Kamata","a":"Further out","k":"tokyo","f":"m","t":"One of the three shops behind winged gyoza.","w":"Sat lunch last order 2 PM. Phone: 03-3730-7811.","d":["2"],"la":35.56335,"lo":139.716,"x":1},{"n":"Nihao honten","c":"gyoza","h":"Kamata","a":"Further out","k":"tokyo","f":"m","t":"The originator of winged gyoza.","w":"","d":["2"],"la":35.56147,"lo":139.71716,"x":1},{"n":"Konparu Honkan","c":"gyoza","h":"Kamata","a":"Further out","k":"tokyo","f":"m","t":"One of Kamata's three winged gyoza shops.","w":"Listed as daily 11:30 to 11 PM with about 2 days off at New Year.","d":["2"],"la":35.56266,"lo":139.71383,"x":1},{"n":"Dandadan Kabukicho","c":"gyoza","h":"Kabukicho","a":"Shinjuku","k":"tokyo","f":"m","t":"Late-night gyoza izakaya. Takes reservations.","w":"Daily 3 PM to 4 AM. Confirm New Year hours by phone: 03-6233-8343.","d":["2"],"la":35.69397,"lo":139.70416,"x":1},{"n":"Gyoza no Antei","c":"gyoza","h":"Omoide Yokocho","a":"Shinjuku","k":"tokyo","f":"m","t":"Gyoza inside Piss Alley.","w":"","d":["2"],"la":35.69385,"lo":139.6996,"x":1},{"n":"Gyoza Stand Oolong","c":"gyoza","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"Gyoza stand that fits a Harajuku vintage day.","w":"Last New Year: closed Jan 1, open Jan 2 and 3 from 11 AM to 11 PM.","d":["2","3"],"la":35.6688,"lo":139.70289,"x":1},{"n":"Harajuku Gyozarou","c":"gyoza","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"Cheap, fast pan-fried and boiled gyoza. Usually a line.","w":"Walk in.","d":["26"],"la":35.67323,"lo":139.70756,"x":1},{"n":"Oreryu Gyoza Meshi Harajuku","c":"gyoza","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"Next door to Gyozarou. Gyoza and ramen ordered from a vending machine.","w":"Pin is approximate.","d":["26"],"la":35.66705,"lo":139.7078,"x":1},{"n":"Yakiniku Jambo Hanare","c":"eat","h":"Hongo","a":"Kanda & Palace","k":"tokyo","f":"","t":"Wagyu yakiniku, one of the hardest tables in Tokyo. Course from about 23,000 yen. Order the chateaubriand when you book. The shop is in Hongo, a 3 minute walk from Hongo-Sanchome station.","w":"TableCheck only. Bookings open on the 1st of each month at 1 PM Japan time for dates through the end of the next month. Opens 5 PM.","d":["26","27","28","29","30"],"la":35.70835,"lo":139.76,"x":1},{"n":"Kabuto","c":"eat","h":"Omoide Yokocho","a":"Shinjuku","k":"tokyo","f":"m","t":"Eel only, every part, over charcoal. 11 to 15 seats. Cash.","w":"Closed Sundays and holidays. Arrive 2 to 3:30 PM. Probably closed Jan 2.","d":["28"],"la":35.6931,"lo":139.6995,"x":0},{"n":"Hosakaya","c":"eat","h":"Jiyugaoka","a":"Further out","k":"tokyo","f":"","t":"The actual Bourdain eel stop. Skewers from 300 yen.","w":"Closed Sundays. Cash. Arrive by 5 PM. Phone first.","d":["30"],"la":35.60835,"lo":139.6689,"x":1},{"n":"Kawajiro","c":"eat","h":"Nakano","a":"Koenji & Nakano","k":"tokyo","f":"","t":"Eel skewers since 1968.","w":"Hours not verified.","d":[],"la":35.70825,"lo":139.6657,"x":1},{"n":"Mikawa Zezankyo","c":"eat","h":"Monzen-Nakacho","a":"Kiyosumi & East","k":"tokyo","f":"","t":"Tempura. The master is in his eighties and still fries daily. 33,000 yen course.","w":"Closed Wednesdays. TableCheck, 10,000 yen deposit.","d":["26","27","28","29"],"la":35.67285,"lo":139.796,"x":1},{"n":"Tonki","c":"eat","h":"Meguro","a":"Shibuya & Meguro","k":"tokyo","f":"","t":"Tonkatsu since 1939 around an open kitchen. Walk in.","w":"Wed to Sun from 4 PM. Dec 26, 27 and 30.","d":["26","27","30"],"la":35.63435,"lo":139.715,"x":1},{"n":"Seirinkan","c":"eat","h":"Nakameguro","a":"Shibuya & Meguro","k":"tokyo","f":"","t":"Two pizzas only. Tabelog 3.73.","w":"Listed as open all year. Safest for Dec 30 and Jan 2 to 5.","d":["30","2","3","4","5"],"la":35.64446,"lo":139.69683,"x":1},{"n":"Tonkatsu Narikura","c":"eat","h":"Asagaya","a":"Koenji & Nakano","k":"tokyo","f":"","t":"The tonkatsu obsessive, in Minami-Asagaya.","w":"OMAKASE only. Wed, Thu, Sat, Sun.","d":[],"la":35.70486,"lo":139.63362,"x":1},{"n":"Tamawarai","c":"eat","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"Soba.","w":"Phone 03-5485-0025. Wed to Sat.","d":[],"la":35.67172,"lo":139.70221,"x":1},{"n":"Onigiri Bongo","c":"eat","h":"Otsuka","a":"Ikebukuro & North","k":"tokyo","f":"","t":"Onigiri. Walk in.","w":"Closed Sundays.","d":[],"la":35.73077,"lo":139.72926,"x":1},{"n":"Kanda Matsuya","c":"eat","h":"Kanda","a":"Kanda & Palace","k":"tokyo","f":"","t":"Old-school soba. Walk in.","w":"Closed Sundays.","d":[],"la":35.69585,"lo":139.768,"x":1},{"n":"Kitchen Obasan","c":"eat","h":"Ekoda","a":"Ikebukuro & North","k":"tokyo","f":"","t":"Neighborhood diner. Mixed fry 1,200 yen. Cash.","w":"Closed Sun and Mon. Only Sat Dec 26 or Tue Dec 29.","d":["26","29"],"la":35.73855,"lo":139.673,"x":1},{"n":"Kitchen New Sanae","c":"eat","h":"Takadanobaba","a":"Ikebukuro & North","k":"tokyo","f":"","t":"Old-school Western-style Japanese plates.","w":"Closed Sundays.","d":[],"la":35.71345,"lo":139.7038,"x":1},{"n":"Kitchen Tanizawa","c":"eat","h":"Nishi-Waseda","a":"Ikebukuro & North","k":"tokyo","f":"","t":"Same style.","w":"Closed Sundays and holidays.","d":[],"la":35.70885,"lo":139.715,"x":1},{"n":"Juban","c":"eat","h":"Nakano","a":"Koenji & Nakano","k":"tokyo","f":"","t":"Local diner, one stop from Koenji.","w":"","d":[],"la":35.70637,"lo":139.66686,"x":1},{"n":"Tatsuya","c":"eat","h":"Shinjuku","a":"Shinjuku","k":"tokyo","f":"","t":"Meat bowls since 1969. A realistic Jan 2 to 5 pick.","w":"","d":["2","3","4","5"],"la":35.68997,"lo":139.70466,"x":1},{"n":"Jimon","c":"eat","h":"Koenji","a":"Koenji & Nakano","k":"tokyo","f":"","t":"Tabelog 3.64.","w":"Closed Wednesdays.","d":["29"],"la":35.70457,"lo":139.65306,"x":1},{"n":"Florilege","c":"eat","h":"Azabudai","a":"Roppongi & Azabu","k":"tokyo","f":"","t":"Top-tier tasting menu, 24,000 yen.","w":"TableCheck, one date releases each night one month ahead.","d":[],"la":35.66185,"lo":139.74,"x":1},{"n":"Kitsuneya","c":"eat","h":"Tsukiji","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Beef and offal bowl at the edge of the outer market. Market-worker food.","w":"Normally closed Wed and Sun.","d":["26"],"la":35.66635,"lo":139.7707,"x":1},{"n":"Onigiriya Marutoyo","c":"eat","h":"Tsukiji","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Onigiri in the outer market.","w":"Normally closed Wed and Sun.","d":["26"],"la":35.66447,"lo":139.77186,"x":1},{"n":"Harenochi Katsu","c":"eat","h":"Tsukiji","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Katsu next to the outer market.","w":"Pin is approximate.","d":[],"la":35.66566,"lo":139.76853,"x":1},{"n":"Ginza Sand","c":"eat","h":"Ginza","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Sandwich counter. Cash only.","w":"Pin is approximate.","d":[],"la":35.67297,"lo":139.76704,"x":1},{"n":"Tonkatsu Marushichi Ginza","c":"eat","h":"Ginza","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Thick-cut tonkatsu. 8-8-7 Ginza.","w":"","d":[],"la":35.66938,"lo":139.76449,"x":1},{"n":"Ginza Hisagi","c":"eat","h":"Ginza","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Black curry with steak and oysters. From the Infatuation Tokyo guide.","w":"","d":[],"la":35.6739,"lo":139.76328,"x":1},{"n":"Yurakucho Gado-shita (Yakitori Alley)","c":"eat","h":"Yurakucho","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Yakitori stalls and bars under the train tracks.","w":"Liveliest on a work night. Mon Dec 28 is the last one of the year.","d":["28"],"la":35.6745,"lo":139.7625,"x":0},{"n":"Katsudon-ya Zuicho","c":"eat","h":"Shibuya","a":"Shibuya & Meguro","k":"tokyo","f":"","t":"Katsudon is the only thing on the menu.","w":"Lunch counter with a line.","d":[],"la":35.65847,"lo":139.70166,"x":1},{"n":"Pizza Studio Tamaki (Higashi-Azabu)","c":"eat","h":"Higashi-Azabu","a":"Roppongi & Azabu","k":"tokyo","f":"","t":"Neapolitan pizza by chef Tamaki. 1-24-6 Higashi-Azabu.","w":"Reserve.","d":[],"la":35.65785,"lo":139.742,"x":1},{"n":"PST Roppongi","c":"eat","h":"Roppongi","a":"Roppongi & Azabu","k":"tokyo","f":"","t":"The Roppongi branch of Pizza Studio Tamaki.","w":"Reserve.","d":[],"la":35.66365,"lo":139.731,"x":1},{"n":"Savoy Azabujuban","c":"eat","h":"Azabu-Juban","a":"Roppongi & Azabu","k":"tokyo","f":"","t":"One of Tokyo's best pizza counters, short menu.","w":"","d":[],"la":35.65585,"lo":139.737,"x":1},{"n":"Shima Steak","c":"eat","h":"Nihonbashi","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Steak restaurant hidden in an office basement. Wagyu and a steak sandwich. 3-5-12 Nihonbashi.","w":"","d":[],"la":35.68097,"lo":139.77516,"x":1},{"n":"Unagi Obana","c":"eat","h":"Minami-Senju","a":"Asakusa & Ueno","k":"tokyo","f":"","t":"Traditional eel restaurant known for quality. 5-33-1 Minami-Senju.","w":"","d":[],"la":35.73385,"lo":139.799,"x":1},{"n":"Yoroniku","c":"eat","h":"Aoyama","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"Premium yakiniku, high-end cuts. Luna Rossa B1F, 6-6-22 Minami-Aoyama.","w":"Hard to book, like Jambo.","d":[],"la":35.66585,"lo":139.718,"x":1},{"n":"Nikudarake","c":"eat","h":"Nishi-Azabu","a":"Roppongi & Azabu","k":"tokyo","f":"","t":"Yakiniku with a beef focus. 1-12-5 Nishi-Azabu.","w":"","d":[],"la":35.66035,"lo":139.724,"x":1},{"n":"Yakiniku Ushifuji","c":"eat","h":"Nishi-Shinjuku","a":"Shinjuku","k":"tokyo","f":"","t":"High-end wagyu yakiniku. From the Infatuation Tokyo guide.","w":"","d":[],"la":35.69097,"lo":139.69616,"x":1},{"n":"Kushiwakamaru","c":"eat","h":"Nakameguro","a":"Shibuya & Meguro","k":"tokyo","f":"","t":"Yakitori and grilled skewers. 1-19-2 Kamimeguro.","w":"","d":[],"la":35.64557,"lo":139.70104,"x":1},{"n":"Chibachan","c":"eat","h":"Nihonbashi","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Izakaya for late-night comfort plates. From the Infatuation Tokyo guide.","w":"Pin is approximate.","d":[],"la":35.68216,"lo":139.77182,"x":1},{"n":"Maz","c":"eat","h":"Kioicho","a":"Kanda & Palace","k":"tokyo","f":"","t":"Fine dining, Japanese and Peruvian.","w":"Reserve.","d":[],"la":35.68085,"lo":139.737,"x":1},{"n":"Ichijiru Onigiri Hitotsubu Manpuku","c":"eat","h":"Musashi-Koyama","a":"Further out","k":"tokyo","f":"","t":"Onigiri specialist. From the Infatuation Tokyo guide.","w":"","d":[],"la":35.62085,"lo":139.704,"x":1},{"n":"Tsukishima Monja Street","c":"eat","h":"Tsukishima","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"A whole street of monjayaki restaurants.","w":"","d":[],"la":35.6635,"lo":139.781,"x":0},{"n":"Sabasu","c":"eat","h":"Asakusa","a":"Asakusa & Ueno","k":"tokyo","f":"","t":"Pizza and orange wine.","w":"Pin is approximate.","d":[],"la":35.71285,"lo":139.796,"x":1},{"n":"Koffee Mameya Kakeru","c":"cafe","h":"Kiyosumi-Shirakawa","a":"Kiyosumi & East","k":"tokyo","f":"","t":"Seated coffee tasting course.","w":"Closed Dec 28 to Jan 3. Book on TableCheck for Dec 26 or 27.","d":["26","27","4","5"],"la":35.6765,"lo":139.8043,"x":0},{"n":"Koffee Mameya","c":"cafe","h":"Omotesando","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"The original bean counter.","w":"Closed Dec 28 to Jan 3. Arrival slots on TableCheck 14 days ahead.","d":["26","27","4"],"la":35.66556,"lo":139.70843,"x":1},{"n":"Chatei Hatou","c":"cafe","h":"Shibuya","a":"Shibuya & Meguro","k":"tokyo","f":"","t":"Flannel drip, Tabelog 3.77. Cash only.","w":"11 AM to 11 PM, no closed day listed.","d":["25"],"la":35.65966,"lo":139.69833,"x":1},{"n":"Cafe de l'Ambre","c":"cafe","h":"Ginza","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Coffee only since 1948, aged beans.","w":"Closed Mondays.","d":[],"la":35.67097,"lo":139.76836,"x":1},{"n":"Bear Pond Espresso","c":"cafe","h":"Shimokitazawa","a":"Shimokitazawa","k":"tokyo","f":"","t":"Strict rules. Espresso only in a limited early window.","w":"Cash only.","d":["27"],"la":35.65908,"lo":139.66749,"x":1},{"n":"Glitch Coffee","c":"cafe","h":"Jinbocho","a":"Kanda & Palace","k":"tokyo","f":"","t":"Excellent, with real queues. Also in Ginza.","w":"Go on a weekday at opening.","d":[],"la":35.69675,"lo":139.7577,"x":1},{"n":"Cafe Bach","c":"cafe","h":"Minami-Senju","a":"Asakusa & Ueno","k":"tokyo","f":"","t":"Tabelog 3.75 and far from tourist routes.","w":"Closed Tuesdays.","d":[],"la":35.73197,"lo":139.80016,"x":1},{"n":"Turret Coffee","c":"cafe","h":"Tsukiji","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Coffee after the market.","w":"","d":["26"],"la":35.66677,"lo":139.77274,"x":1},{"n":"Onibus Coffee Nakameguro","c":"cafe","h":"Nakameguro","a":"Shibuya & Meguro","k":"tokyo","f":"","t":"Coffee stop on the Nakameguro day.","w":"","d":["30"],"la":35.64198,"lo":139.69849,"x":1},{"n":"Cloud Club Matcha","c":"cafe","h":"Tsukiji","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Matcha stop near the outer market.","w":"Pin is approximate.","d":[],"la":35.66318,"lo":139.77019,"x":1},{"n":"Benitsuru","c":"cafe","h":"Asakusa","a":"Asakusa & Ueno","k":"tokyo","f":"","t":"Souffle pancakes near Kappabashi.","w":"Seats are given out in the morning. Go early.","d":[],"la":35.71097,"lo":139.79716,"x":1},{"n":"Asakusa Kagetsudo","c":"cafe","h":"Asakusa","a":"Asakusa & Ueno","k":"tokyo","f":"t","t":"Cream-filled melon bread, ice cream and shaved ice. 1-19-10 Asakusa.","w":"","d":[],"la":35.71216,"lo":139.79382,"x":1},{"n":"Kosoan","c":"cafe","h":"Jiyugaoka","a":"Further out","k":"tokyo","f":"","t":"Matcha and wagashi in a traditional house.","w":"Pairs with eel at Hosakaya.","d":["30"],"la":35.60647,"lo":139.67006,"x":1},{"n":"Kooriya Peace","c":"cafe","h":"Kichijoji","a":"Further out","k":"tokyo","f":"","t":"Shaved ice (kakigori). 1-9-9 Kichijoji Minamicho.","w":"","d":[],"la":35.70385,"lo":139.5796,"x":1},{"n":"Premarche Gelateria","c":"cafe","h":"Nakameguro","a":"Shibuya & Meguro","k":"tokyo","f":"","t":"Gelato. 2-9-36 Kamimeguro.","w":"","d":[],"la":35.6465,"lo":139.69728,"x":1},{"n":"Takano Fruit Parlor","c":"cafe","h":"Shinjuku","a":"Shinjuku","k":"tokyo","f":"","t":"Fruit parfaits. 3-26-11 Shinjuku.","w":"","d":[],"la":35.69116,"lo":139.70132,"x":1},{"n":"Sunday Bake Shop","c":"cafe","h":"Hatsudai","a":"Shinjuku","k":"tokyo","f":"","t":"English-style bakes.","w":"Open only a few days a week. Check first.","d":[],"la":35.68185,"lo":139.686,"x":1},{"n":"Pelican Cafe","c":"cafe","h":"Asakusa","a":"Asakusa & Ueno","k":"tokyo","f":"","t":"Shokupan toast and fruit sandos from the Pelican bakery.","w":"","d":[],"la":35.71327,"lo":139.79804,"x":1},{"n":"Bar Albatross","c":"bars","h":"Omoide Yokocho","a":"Shinjuku","k":"tokyo","f":"m","t":"The Bourdain bar. About 30 seats over three tiny floors.","w":"States it is open every day of the year. Confirm in late December: 03-3342-5758.","d":["28","2"],"la":35.69197,"lo":139.70076,"x":1},{"n":"Albatross G","c":"bars","h":"Golden Gai","a":"Shinjuku","k":"tokyo","f":"","t":"Sister bar and the fallback if Albatross is full.","w":"From 7 PM.","d":["28"],"la":35.69297,"lo":139.70576,"x":1},{"n":"Golden Gai","c":"bars","h":"Golden Gai","a":"Shinjuku","k":"tokyo","f":"","t":"Fine for a bar or two. Pick doors with a posted cover.","w":"Covers run 500 to 1,500 yen.","d":["28"],"la":35.694,"lo":139.7046,"x":0},{"n":"Omoide Yokocho","c":"bars","h":"Omoide Yokocho","a":"Shinjuku","k":"tokyo","f":"","t":"Piss Alley. Narrow lanes of tiny bars and grills by Shinjuku station.","w":"Go on a weekday.","d":["28","2"],"la":35.6929,"lo":139.6995,"x":0},{"n":"Ueno and Okachimachi standing bars","c":"bars","h":"Ueno","a":"Asakusa & Ueno","k":"tokyo","f":"","t":"Louder and more local than Shinjuku. Best bet over New Year.","w":"","d":["28","3"],"la":35.71085,"lo":139.7745,"x":1},{"n":"Koenji bars","c":"bars","h":"Koenji","a":"Koenji & Nakano","k":"tokyo","f":"","t":"Stay after the vintage shops close.","w":"","d":["29"],"la":35.7039,"lo":139.64639,"x":1},{"n":"Shimbashi under the tracks","c":"bars","h":"Shimbashi","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Office-worker bars.","w":"One live night left: Mon Dec 28.","d":["28"],"la":35.66537,"lo":139.75946,"x":1},{"n":"Marumasuya","c":"bars","h":"Akabane","a":"Ikebukuro & North","k":"tokyo","f":"","t":"Day drinking since 1950. Cash only.","w":"Closed Mondays.","d":[],"la":35.77885,"lo":139.721,"x":1},{"n":"Ahiru Store","c":"bars","h":"Tomigaya","a":"Shibuya & Meguro","k":"tokyo","f":"","t":"Natural wine, about ten seats.","w":"3 to 9 PM. Closed Wed and Sun. Reservations only for arrival by 6:30.","d":[],"la":35.66685,"lo":139.6885,"x":1},{"n":"Winestand Waltz","c":"bars","h":"Ebisu","a":"Shibuya & Meguro","k":"tokyo","f":"","t":"Standing natural wine bar.","w":"Sources are old. Recheck.","d":[],"la":35.64755,"lo":139.7101,"x":1},{"n":"Grandfather's","c":"bars","h":"Shibuya","a":"Shibuya & Meguro","k":"tokyo","f":"","t":"Record bar.","w":"Open 5 PM to 2 AM.","d":["25"],"la":35.66077,"lo":139.70254,"x":1},{"n":"Studio Mule","c":"bars","h":"Shibuya","a":"Shibuya & Meguro","k":"tokyo","f":"","t":"Records plus about 1,000 natural wines.","w":"","d":[],"la":35.65718,"lo":139.69999,"x":1},{"n":"Little Soul Cafe","c":"bars","h":"Shimokitazawa","a":"Shimokitazawa","k":"tokyo","f":"","t":"Record bar.","w":"Opens 9 PM. Cash only.","d":["27"],"la":35.6636,"lo":139.66628,"x":1},{"n":"Bonobo","c":"bars","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"A small club in an old wooden house in Jingumae.","w":"Sat Dec 26 is the strongest club night.","d":["26"],"la":35.67132,"lo":139.7106,"x":1},{"n":"Meikyoku Kissa Lion","c":"bars","h":"Shibuya","a":"Shibuya & Meguro","k":"tokyo","f":"","t":"Classical music listening cafe from 1926. Daytime.","w":"","d":[],"la":35.6617,"lo":139.69878,"x":1},{"n":"Bar Benfiddich","c":"bars","h":"Nishi-Shinjuku","a":"Shinjuku","k":"tokyo","f":"","t":"On the World's 50 Best Bars list. 17 seats.","w":"Call the day before to reserve.","d":[],"la":35.69216,"lo":139.69282,"x":1},{"n":"Bar Otofuke","c":"bars","h":"Koto","a":"Kiyosumi & East","k":"tokyo","f":"","t":"Small bar in Koto. Walk in.","w":"7 to 11 PM. Location not verified, pin is approximate.","d":[],"la":35.67385,"lo":139.817,"x":1},{"n":"Eureka!","c":"bars","h":"Nishi-Azabu","a":"Roppongi & Azabu","k":"tokyo","f":"","t":"Well-known sake bar.","w":"Reserve. THESE and Tokyo Confidential are close.","d":[],"la":35.65847,"lo":139.72516,"x":1},{"n":"THESE","c":"bars","h":"Nishi-Azabu","a":"Roppongi & Azabu","k":"tokyo","f":"","t":"Library cocktail lounge.","w":"","d":[],"la":35.65966,"lo":139.72183,"x":1},{"n":"Tokyo Confidential","c":"bars","h":"Azabu-Juban","a":"Roppongi & Azabu","k":"tokyo","f":"","t":"Cocktail bar with a Tokyo Tower terrace.","w":"Reservations 6 to 8 PM, walk-ins after.","d":[],"la":35.65397,"lo":139.73816,"x":1},{"n":"Tsukiji Outer Market","c":"markets","h":"Tsukiji","a":"Ginza & Tsukiji","k":"tokyo","f":"m","t":"Go at 7 to 8 AM. Eat at the stall. Bring cash.","w":"Best Dec 26, 27 or 28. Dec 29 and 30 are the year's worst crowds. Closed Dec 31 to Jan 4.","d":["26","27","28","5"],"la":35.6655,"lo":139.7707,"x":0},{"n":"Ameyoko","c":"markets","h":"Ueno","a":"Asakusa & Ueno","k":"tokyo","f":"","t":"Year-end seafood selling. More spectacle than shopping.","w":"Go Dec 28 or 29 at the 10 AM opening.","d":["28","29"],"la":35.7105,"lo":139.7745,"x":0},{"n":"Toyosu Market and Senkyaku Banrai","c":"markets","h":"Toyosu","a":"Ginza & Tsukiji","k":"tokyo","f":"","t":"Where the wholesale fish market moved. Next door is a food hall of about 70 shops on an Edo-style street.","w":"Closed Sundays, Wednesdays and Dec 31 to Jan 4.","d":[],"la":35.6447,"lo":139.7837,"x":0},{"n":"Hanazono Shrine antique market","c":"markets","h":"Golden Gai","a":"Shinjuku","k":"tokyo","f":"","t":"Sunday antique market beside Golden Gai.","w":"Expected Dec 27, not confirmed. Cancels in rain.","d":["27"],"la":35.6934,"lo":139.7056,"x":0},{"n":"Shimokitazawa Flea Market","c":"markets","h":"Shimokitazawa","a":"Shimokitazawa","k":"tokyo","f":"","t":"Mostly 1990s and 2000s American vintage.","w":"Ran Dec 27 to 28 last year. Check Instagram @fleamarket_99.","d":["27"],"la":35.66067,"lo":139.67136,"x":1},{"n":"Sunamachi Ginza","c":"markets","h":"Sunamachi","a":"Kiyosumi & East","k":"tokyo","f":"","t":"A local shopping street for grazing.","w":"","d":[],"la":35.67885,"lo":139.833,"x":1},{"n":"Kappabashi Street","c":"markets","h":"Kappabashi","a":"Asakusa & Ueno","k":"tokyo","f":"","t":"Kitchenware and ceramics street. Knives, bowls, restaurant supplies.","w":"Most shops close Sundays and over New Year.","d":[],"la":35.714,"lo":139.788,"x":0},{"n":"Oedo Antique Market","c":"markets","h":"Marunouchi","a":"Kanda & Palace","k":"tokyo","f":"","t":"Japan's largest outdoor antique market, at Tokyo International Forum.","w":"Dec 20, then Jan 9 and 17. Cancels in rain.","d":[],"la":35.6767,"lo":139.7637,"x":0},{"n":"Akasaka Antique Market, Ark Hills","c":"markets","h":"Akasaka","a":"Roppongi & Azabu","k":"tokyo","f":"","t":"Antique market at Ark Hills.","w":"Listed for Sundays. Dates not checked.","d":[],"la":35.6677,"lo":139.74,"x":0},{"n":"Nakamise Shopping Street","c":"markets","h":"Asakusa","a":"Asakusa & Ueno","k":"tokyo","f":"t","t":"The old shopping street that leads to Senso-ji.","w":"","d":[],"la":35.7118,"lo":139.7964,"x":0},{"n":"Mori Art Museum","c":"culture","h":"Roppongi","a":"Roppongi & Azabu","k":"tokyo","f":"","t":"Mariko Mori retrospective.","w":"Open every day, 10 AM to 10 PM (Tuesdays to 5).","d":["30","1","3"],"la":35.6604,"lo":139.7292,"x":0},{"n":"Koganeyu","c":"culture","h":"Shinjuku","a":"Shinjuku","k":"tokyo","f":"","t":"Design bathhouse with sauna, beer bar and DJ booth.","w":"12:30 PM to midnight daily.","d":["3"],"la":35.69227,"lo":139.70554,"x":1},{"n":"Jacques Marie Mage Tokyo","c":"culture","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"The eyewear gallery, inside the Harajuku day.","w":"","d":["26"],"la":35.66682,"lo":139.70379,"x":1},{"n":"Hanazono Shrine","c":"culture","h":"Golden Gai","a":"Shinjuku","k":"tokyo","f":"","t":"Shrine beside Golden Gai, a few minutes from Bar Albatross.","w":"New Year stalls not confirmed for this year.","d":["2"],"la":35.6936,"lo":139.7053,"x":0},{"n":"Jinbocho book town","c":"culture","h":"Jinbocho","a":"Kanda & Palace","k":"tokyo","f":"","t":"Streets of used book and print shops.","w":"Many shops close over New Year.","d":[],"la":35.6959,"lo":139.7577,"x":0},{"n":"Daikanyama","c":"culture","h":"Daikanyama","a":"Shibuya & Meguro","k":"tokyo","f":"","t":"Low-rise neighborhood of coffee roasters, bookstores and designer shops. The 1919 Asakura Residence is here.","w":"","d":[],"la":35.649,"lo":139.6998,"x":0},{"n":"Nezu Museum","c":"culture","h":"Aoyama","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"Pre-modern Japanese art with a large garden.","w":"","d":[],"la":35.6623,"lo":139.7171,"x":0},{"n":"21_21 Design Sight","c":"culture","h":"Roppongi","a":"Roppongi & Azabu","k":"tokyo","f":"","t":"Design museum in Tokyo Midtown.","w":"","d":[],"la":35.6673,"lo":139.7302,"x":0},{"n":"The National Art Center, Tokyo","c":"culture","h":"Roppongi","a":"Roppongi & Azabu","k":"tokyo","f":"","t":"Large exhibition hall in Roppongi.","w":"","d":[],"la":35.6653,"lo":139.7263,"x":0},{"n":"Museum of Contemporary Art Tokyo","c":"culture","h":"Kiyosumi-Shirakawa","a":"Kiyosumi & East","k":"tokyo","f":"","t":"Contemporary art museum in Koto.","w":"Closed Dec 28 to Jan 1.","d":["26","27","2"],"la":35.6797,"lo":139.808,"x":0},{"n":"Kiyosumi Gardens","c":"culture","h":"Kiyosumi-Shirakawa","a":"Kiyosumi & East","k":"tokyo","f":"","t":"Traditional strolling garden.","w":"Pairs with Koffee Mameya Kakeru.","d":["26","27"],"la":35.6802,"lo":139.7977,"x":0},{"n":"Book and Sons","c":"culture","h":"Gakugei-daigaku","a":"Further out","k":"tokyo","f":"","t":"Typography bookstore and gallery.","w":"","d":[],"la":35.62955,"lo":139.6853,"x":1},{"n":"Kioi Seido","c":"culture","h":"Kioicho","a":"Kanda & Palace","k":"tokyo","f":"","t":"Concrete and glass building by Hiroshi Naito with no set purpose.","w":"Opens to visitors only on some days. Check first.","d":[],"la":35.67897,"lo":139.73816,"x":1},{"n":"Tokyo National Museum","c":"culture","h":"Ueno","a":"Asakusa & Ueno","k":"tokyo","f":"","t":"Japan's oldest and largest museum.","w":"","d":[],"la":35.7189,"lo":139.7765,"x":0},{"n":"Nezu Shrine","c":"culture","h":"Nezu","a":"Asakusa & Ueno","k":"tokyo","f":"","t":"Shrine with a tunnel of red torii gates.","w":"","d":[],"la":35.7202,"lo":139.7607,"x":0},{"n":"Shinjuku Gyoen","c":"culture","h":"Shinjuku","a":"Shinjuku","k":"tokyo","f":"","t":"Large garden with Japanese, English and French sections.","w":"Usually closed Dec 29 to Jan 3.","d":[],"la":35.6852,"lo":139.7101,"x":0},{"n":"Meiji Shrine","c":"culture","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"t","t":"Major Shinto shrine in a forest.","w":"The busiest shrine in Japan on Jan 1 to 3.","d":[],"la":35.6764,"lo":139.6993,"x":0},{"n":"Yoyogi Park","c":"culture","h":"Harajuku","a":"Harajuku & Omotesando","k":"tokyo","f":"","t":"Big city park next to Harajuku.","w":"","d":[],"la":35.6717,"lo":139.6949,"x":0},{"n":"Tokyo Imperial Palace","c":"culture","h":"Imperial Palace","a":"Kanda & Palace","k":"tokyo","f":"t","t":"Palace grounds and East Gardens.","w":"","d":[],"la":35.6852,"lo":139.7528,"x":0},{"n":"Senso-ji","c":"culture","h":"Asakusa","a":"Asakusa & Ueno","k":"tokyo","f":"t","t":"Tokyo's oldest temple.","w":"Packed for New Year visits.","d":[],"la":35.7148,"lo":139.7967,"x":0},{"n":"Shibuya Sky","c":"culture","h":"Shibuya","a":"Shibuya & Meguro","k":"tokyo","f":"t","t":"Rooftop observatory.","w":"Timed tickets sell out. Book ahead.","d":[],"la":35.6585,"lo":139.7022,"x":0},{"n":"teamLab Planets","c":"culture","h":"Toyosu","a":"Ginza & Tsukiji","k":"tokyo","f":"t","t":"Immersive digital art.","w":"Timed tickets.","d":[],"la":35.6491,"lo":139.7898,"x":0},{"n":"Art Aquarium Museum","c":"culture","h":"Ginza","a":"Ginza & Tsukiji","k":"tokyo","f":"t","t":"Goldfish art installation.","w":"","d":[],"la":35.6714,"lo":139.7659,"x":0},{"n":"Inokashira Park","c":"culture","h":"Kichijoji","a":"Further out","k":"tokyo","f":"","t":"Park around a pond.","w":"","d":[],"la":35.7,"lo":139.573,"x":0},{"n":"Edo-Tokyo Open Air Architectural Museum","c":"culture","h":"Koganei","a":"Further out","k":"tokyo","f":"","t":"Historic Tokyo buildings moved to a park.","w":"Closed over New Year.","d":[],"la":35.7155,"lo":139.512,"x":0},{"n":"Yasaka Shrine (Okera Mairi)","c":"culture","h":"Gion","a":"Gion & Higashiyama","k":"kyoto","f":"m","t":"New Year's Eve fire ritual. Light a rope from the sacred fire. No ticket.","w":"Rite at 7 PM on Dec 31, fire burns all night. Go 8 to 9 PM, before the 11 PM crush.","d":["31"],"la":35.0037,"lo":135.7785,"x":0},{"n":"Chion-in bell","c":"culture","h":"Maruyama Park","a":"Gion & Higashiyama","k":"kyoto","f":"","t":"Kyoto's largest bell, swung by 17 monks. Watch only.","w":"Ticket required, 3,000 yen, on sale Dec 1. 10:20 PM to about 12:15.","d":["31"],"la":35.0053,"lo":135.7823,"x":0},{"n":"Kodai-ji","c":"culture","h":"Higashiyama","a":"Gion & Higashiyama","k":"kyoto","f":"","t":"Ring the New Year bell yourself, near Yasaka.","w":"Last year: numbered tickets at 10 PM for the first 108 groups. Queue by 9:15.","d":["31"],"la":35.0008,"lo":135.7811,"x":0},{"n":"Chishaku-in","c":"culture","h":"Shichijo","a":"Station & South","k":"kyoto","f":"","t":"Ring the bell with no ticket.","w":"Last year: about 11:40 PM to 12:40 AM.","d":["31"],"la":34.9879,"lo":135.7765,"x":0},{"n":"Seigan-ji","c":"culture","h":"Shinkyogoku","a":"Downtown Kyoto","k":"kyoto","f":"","t":"Ring the bell downtown, closest to the bars.","w":"Last year: tickets at 11 PM at the Shinkyogoku gate.","d":["31"],"la":35.0072,"lo":135.7672,"x":0},{"n":"Choraku-ji","c":"culture","h":"Maruyama Park","a":"Gion & Higashiyama","k":"kyoto","f":"","t":"Bell ringing backup behind the park.","w":"Last year: 1,000 yen tickets from 10 AM on Dec 31, ringing midnight to 1 AM.","d":["31"],"la":35.0025,"lo":135.7835,"x":0},{"n":"Nishiki Market","c":"markets","h":"Nishiki","a":"Downtown Kyoto","k":"kyoto","f":"m","t":"Last-day New Year food rush. Eat standing at the shops.","w":"Go 12:30 to 2 PM on Dec 31. Mostly shut Jan 1 to 4.","d":["31"],"la":35.005,"lo":135.7649,"x":0},{"n":"Aritsugu","c":"markets","h":"Nishiki","a":"Downtown Kyoto","k":"kyoto","f":"","t":"Knife maker since 1560, inside Nishiki Market.","w":"Listed 10 to 4:30. Closed Jan 1 to 4.","d":["31"],"la":35.005,"lo":135.7665,"x":0},{"n":"Kyoto vintage cluster (gRASS, Roger's, Dockery Farm)","c":"vintage","h":"Sanjo","a":"Downtown Kyoto","k":"kyoto","f":"","t":"A two to three hour gamble around Gokomachi and Teramachi on the afternoon of Dec 31.","w":"No shop has confirmed New Year hours. Nothing on Jan 1.","d":["31"],"la":35.00985,"lo":135.768,"x":1},{"n":"Soba no Mi Yoshimura","c":"eat","h":"Gojo","a":"Station & South","k":"kyoto","f":"","t":"Year-end soba on Dec 31.","w":"Last year: served until 8:45 PM on Dec 31, closed Jan 1. Go early.","d":["31"],"la":34.99685,"lo":135.768,"x":1},{"n":"Manzaratei Nishiki","c":"eat","h":"Nishiki","a":"Downtown Kyoto","k":"kyoto","f":"","t":"Izakaya in an old townhouse.","w":"Last year: normal hours Dec 31 to Jan 2, 5 to 11 PM.","d":["31","1"],"la":35.00585,"lo":135.765,"x":1},{"n":"Sake-nomi Nishikawa","c":"bars","h":"Gojo","a":"Station & South","k":"kyoto","f":"","t":"Sake and Kyoto cooking. The best local bet both nights.","w":"Last two years: 4 PM to 1 AM, walk-in only over New Year.","d":["31","1"],"la":34.99497,"lo":135.76915,"x":1},{"n":"Jam + Sake Bar","c":"bars","h":"Kiyamachi","a":"Downtown Kyoto","k":"kyoto","f":"","t":"Sake bar for after midnight.","w":"Last year: Dec 31 until 2 AM, Jan 1 noon to 8:30 PM.","d":["31","1"],"la":35.00685,"lo":135.7705,"x":1},{"n":"Gion Shinbashi Nakatani","c":"eat","h":"Gion","a":"Gion & Higashiyama","k":"kyoto","f":"","t":"The Jan 1 dinner to chase. 19,800 yen course.","w":"Last two years: Jan 1 to 3, seatings at 5 and 8 PM. Phone via your hotel.","d":["1"],"la":35.00455,"lo":135.7755,"x":1},{"n":"Ramen no Bonbo","c":"ramen","h":"Shichijo","a":"Station & South","k":"kyoto","f":"","t":"Ramen that opens over New Year.","w":"Last year: Dec 31 to Jan 8, 10 AM to 3 PM.","d":["31","1"],"la":34.98985,"lo":135.77,"x":1},{"n":"Club Metro","c":"bars","h":"Jingu-Marutamachi","a":"North & East Kyoto","k":"kyoto","f":"","t":"Countdown party.","w":"Confirmed for Dec 31. Doors 9 PM, 3,000 yen plus a drink.","d":["31"],"la":35.0175,"lo":135.7718,"x":0},{"n":"Fushimi Inari","c":"culture","h":"Fushimi","a":"Station & South","k":"kyoto","f":"m","t":"First shrine visit of the year, with food stalls. Use the Keihan station.","w":"Avoid 10 AM to 3 PM on Jan 1. Go from 4 PM, before 8 AM, or 2 to 4 AM.","d":["1"],"la":34.9671,"lo":135.7727,"x":0},{"n":"Shimogamo Shrine","c":"culture","h":"Sakyo","a":"North & East Kyoto","k":"kyoto","f":"","t":"The quiet shrine, in an old forest.","w":"Good for a slow Jan 1 morning.","d":["1"],"la":35.039,"lo":135.773,"x":0},{"n":"Kiyomizu-dera","c":"culture","h":"Kiyomizu","a":"Gion & Higashiyama","k":"kyoto","f":"","t":"The big wooden stage over the hillside, at the top of the Gion walk.","w":"Open 6 AM to 6 PM on Jan 1 last year.","d":["1"],"la":34.9949,"lo":135.785,"x":0},{"n":"Heian Jingu","c":"culture","h":"Okazaki","a":"North & East Kyoto","k":"kyoto","f":"","t":"Huge orange gate. Fine if you are nearby.","w":"Open 6 AM to 7 PM last year.","d":["1"],"la":35.016,"lo":135.7824,"x":0},{"n":"Imamiya Shrine","c":"culture","h":"Kita","a":"North & East Kyoto","k":"kyoto","f":"","t":"Two old tea houses at the gate grill rice cakes on skewers.","w":"Not confirmed open on Jan 1. Check first.","d":[],"la":35.0456,"lo":135.7419,"x":0},{"n":"Inoda Coffee honten","c":"cafe","h":"Karasuma","a":"Downtown Kyoto","k":"kyoto","f":"","t":"Lists 7 AM to 6 PM with no closed days. Jan 1 coffee and Jan 2 breakfast.","w":"","d":["1","2"],"la":35.008,"lo":135.7625,"x":0},{"n":"Funaoka Onsen","c":"culture","h":"Kita","a":"North & East Kyoto","k":"kyoto","f":"","t":"Old bathhouse, listed as open all year from 3 PM.","w":"New Year hours not confirmed.","d":[],"la":35.0365,"lo":135.7445,"x":0},{"n":"Pontocho","c":"bars","h":"Pontocho","a":"Downtown Kyoto","k":"kyoto","f":"","t":"Walk it at dusk. It is a tourist street, with better food a few streets away.","w":"No restaurant there has confirmed New Year hours.","d":["31"],"la":35.0052,"lo":135.771,"x":0},{"n":"Honke Daiichi Asahi","c":"ramen","h":"Kyoto Station","a":"Station & South","k":"kyoto","f":"","t":"The famous station ramen shop.","w":"Closed Thursdays, which is Dec 31. Phone 075-351-6321 first.","d":[],"la":34.9864,"lo":135.761,"x":0},{"n":"Engine Ramen","c":"ramen","h":"Kawaramachi","a":"Downtown Kyoto","k":"kyoto","f":"","t":"Reservation ramen with a small card hold to book.","w":"Reserve on its Instagram (kyotoengine).","d":[],"la":35.00455,"lo":135.769,"x":1},{"n":"Men-ya Inoichi Hanare","c":"ramen","h":"Kawaramachi","a":"Downtown Kyoto","k":"kyoto","f":"","t":"Clear dashi ramen with a long line.","w":"Pin is approximate.","d":[],"la":35.00267,"lo":135.77015,"x":1},{"n":"Chao Chao Gyoza","c":"gyoza","h":"Kiyamachi","a":"Downtown Kyoto","k":"kyoto","f":"","t":"Small crispy gyoza, lots of kinds. A gyoza stop for the Kyoto nights.","w":"Line at peak hours.","d":["31","1"],"la":35.00497,"lo":135.77165,"x":1},{"n":"Kichi Kichi Omurice","c":"eat","h":"Pontocho","a":"Downtown Kyoto","k":"kyoto","f":"t","t":"The viral omurice chef.","w":"Reservation only and very hard to get.","d":[],"la":35.00635,"lo":135.7712,"x":1},{"n":"Katsukura Shijo Higashinotoin","c":"eat","h":"Karasuma","a":"Downtown Kyoto","k":"kyoto","f":"","t":"Tonkatsu chain from Kyoto.","w":"","d":[],"la":35.00455,"lo":135.7595,"x":1},{"n":"Tonkatsu Shimizu","c":"eat","h":"Kamigyo","a":"North & East Kyoto","k":"kyoto","f":"","t":"Tonkatsu.","w":"Location not verified, pin is approximate.","d":[],"la":35.02885,"lo":135.755,"x":1},{"n":"Goichi Pizza","c":"eat","h":"Gojo","a":"Station & South","k":"kyoto","f":"","t":"Pizza. 178-1 Gojo-dori.","w":"","d":[],"la":34.99616,"lo":135.76584,"x":1},{"n":"Monk","c":"eat","h":"Ginkakuji","a":"North & East Kyoto","k":"kyoto","f":"","t":"Wood-fired tasting menu on the Philosopher's Path.","w":"Reservations open months ahead and go fast.","d":[],"la":35.02685,"lo":135.795,"x":1},{"n":"Omen","c":"eat","h":"Ginkakuji","a":"North & East Kyoto","k":"kyoto","f":"","t":"Udon with a pile of vegetables and sesame. Main shop near Ginkaku-ji.","w":"","d":[],"la":35.02497,"lo":135.79615,"x":1},{"n":"Soujiki Nakahigashi","c":"eat","h":"Ginkakuji","a":"North & East Kyoto","k":"kyoto","f":"","t":"Kaiseki built on wild herbs and vegetables.","w":"One of Kyoto's hardest bookings.","d":[],"la":35.02616,"lo":135.79284,"x":1},{"n":"Lurra","c":"eat","h":"Higashiyama","a":"Gion & Higashiyama","k":"kyoto","f":"","t":"Japanese and Nordic tasting menu.","w":"Reserve well ahead.","d":[],"la":35.00035,"lo":135.78,"x":1},{"n":"Cenci","c":"eat","h":"Okazaki","a":"North & East Kyoto","k":"kyoto","f":"","t":"Italian with Kyoto produce.","w":"Reserve.","d":[],"la":35.01485,"lo":135.783,"x":1},{"n":"Gion Tanto","c":"eat","h":"Gion","a":"Gion & Higashiyama","k":"kyoto","f":"","t":"Okonomiyaki by the Shirakawa canal.","w":"","d":[],"la":35.00267,"lo":135.77665,"x":1},{"n":"Curry and Tempura Koisus","c":"eat","h":"Kawaramachi","a":"Downtown Kyoto","k":"kyoto","f":"","t":"Curry and tempura counter.","w":"Location not verified, pin is approximate.","d":[],"la":35.00386,"lo":135.76684,"x":1},{"n":"Odai Sushi","c":"sushi","h":"Arashiyama","a":"Arashiyama","k":"kyoto","f":"","t":"Sushi stop for an Arashiyama day.","w":"Location not verified, pin is approximate.","d":[],"la":35.01585,"lo":135.672,"x":1},{"n":"Gokago","c":"cafe","h":"Higashiyama","a":"Gion & Higashiyama","k":"kyoto","f":"","t":"Matcha specialist, often called the best in Kyoto.","w":"","d":[],"la":34.99847,"lo":135.78115,"x":1},{"n":"Stardust","c":"cafe","h":"Kita","a":"North & East Kyoto","k":"kyoto","f":"","t":"Vegan cafe and boutique in a townhouse.","w":"","d":[],"la":35.03985,"lo":135.73,"x":1},{"n":"Panel Cafe Kyoto","c":"cafe","h":"Karasuma","a":"Downtown Kyoto","k":"kyoto","f":"","t":"Cafe and drink stop.","w":"","d":[],"la":35.00267,"lo":135.76065,"x":1},{"n":"Nittodo Kyoto Cafe","c":"cafe","h":"Karasuma","a":"Downtown Kyoto","k":"kyoto","f":"","t":"Cafe.","w":"Pin is approximate.","d":[],"la":35.00386,"lo":135.75734,"x":1},{"n":"ACTUAL KYOTO","c":"cafe","h":"Kiyomizu","a":"Gion & Higashiyama","k":"kyoto","f":"","t":"Matcha and cheesecake.","w":"Location not verified, pin is approximate.","d":[],"la":34.99735,"lo":135.7815,"x":1},{"n":"AIMU","c":"cafe","h":"Kamigyo","a":"North & East Kyoto","k":"kyoto","f":"","t":"Pancake cafe.","w":"Location not verified, pin is approximate.","d":[],"la":35.02697,"lo":135.75615,"x":1},{"n":"Hachimonjiya","c":"bars","h":"Kiyamachi","a":"Downtown Kyoto","k":"kyoto","f":"","t":"Bar run by a street photographer, stacked with photo books.","w":"","d":[],"la":35.00616,"lo":135.76834,"x":1},{"n":"Good Morning Record Bar","c":"bars","h":"Kawaramachi","a":"Downtown Kyoto","k":"kyoto","f":"","t":"Record bar.","w":"Location not verified, pin is approximate.","d":[],"la":35.00497,"lo":135.77102,"x":1},{"n":"Ginza Music Bar Kyoto","c":"bars","h":"Kawaramachi","a":"Downtown Kyoto","k":"kyoto","f":"","t":"Vinyl listening bar.","w":"Location not verified, pin is approximate.","d":[],"la":35.00138,"lo":135.7685,"x":1},{"n":"Chawanzaka","c":"markets","h":"Kiyomizu","a":"Gion & Higashiyama","k":"kyoto","f":"","t":"The ceramics lane up to Kiyomizu-dera.","w":"Many shops close Jan 1.","d":["1"],"la":34.9945,"lo":135.7825,"x":0},{"n":"Ninenzaka and Sannenzaka","c":"culture","h":"Kiyomizu","a":"Gion & Higashiyama","k":"kyoto","f":"t","t":"Stone-paved lanes below Kiyomizu-dera.","w":"Go early or at dusk.","d":["1"],"la":34.9965,"lo":135.7808,"x":0},{"n":"Kawai Kanjiro's House","c":"culture","h":"Higashiyama","a":"Gion & Higashiyama","k":"kyoto","f":"","t":"The potter's home and kiln, kept as he left it.","w":"Closed over New Year in most years. Check.","d":[],"la":34.9945,"lo":135.7735,"x":0},{"n":"Philosopher's Path","c":"culture","h":"Ginkakuji","a":"North & East Kyoto","k":"kyoto","f":"","t":"Canal-side walk between Ginkaku-ji and Nanzen-ji.","w":"","d":[],"la":35.023,"lo":135.7945,"x":0},{"n":"Kinkaku-ji","c":"culture","h":"Kita","a":"North & East Kyoto","k":"kyoto","f":"t","t":"The Golden Pavilion.","w":"","d":[],"la":35.0394,"lo":135.7292,"x":0},{"n":"Ryoan-ji","c":"culture","h":"Kita","a":"North & East Kyoto","k":"kyoto","f":"","t":"The rock garden temple.","w":"","d":[],"la":35.0345,"lo":135.7182,"x":0},{"n":"Arashiyama Bamboo Grove","c":"culture","h":"Arashiyama","a":"Arashiyama","k":"kyoto","f":"t","t":"The bamboo path.","w":"Only quiet at sunrise.","d":[],"la":35.017,"lo":135.6713,"x":0},{"n":"Otagi Nenbutsu-ji","c":"culture","h":"Arashiyama","a":"Arashiyama","k":"kyoto","f":"","t":"Temple with 1,200 carved stone figures, far past the crowds.","w":"","d":[],"la":35.0306,"lo":135.6614,"x":0},{"n":"teamLab Biovortex Kyoto","c":"culture","h":"Kyoto Station","a":"Station & South","k":"kyoto","f":"t","t":"teamLab's Kyoto museum.","w":"Timed tickets.","d":[],"la":34.98665,"lo":135.7588,"x":1},{"n":"Nara Park and Todai-ji","c":"culture","h":"Nara","a":"Nara day trip","k":"kyoto","f":"t","t":"Deer park and the Great Buddha hall. Kasuga Taisha, Isuien Garden and the Neiraku Museum are close by.","w":"A full day trip from Kyoto.","d":[],"la":34.689,"lo":135.8398,"x":0}],"days":[],"base":{"water":[[[35.658,139.77],[35.648,139.757],[35.628,139.752],[35.6,139.758],[35.56,139.77],[35.54,139.8],[35.56,139.9],[35.62,139.93],[35.655,139.88],[35.64,139.8],[35.652,139.785]]],"rivers":[[[35.752,139.806],[35.735,139.808],[35.72,139.803],[35.71,139.799],[35.7,139.792],[35.69,139.789],[35.678,139.79],[35.668,139.782],[35.658,139.775],[35.65,139.768]],[[35.66,139.72],[35.652,139.722],[35.648,139.735],[35.65,139.752]],[[35.06,135.768],[35.045,135.77],[35.03,135.772],[35.016,135.7715],[35.004,135.7715],[34.995,135.7695],[34.985,135.767],[34.965,135.762],[34.95,135.755]],[[35.045,135.77],[35.06,135.79]],[[35.02,135.665],[35.012,135.678],[35.0,135.69],[34.98,135.71],[34.95,135.725]]],"parks":[[35.6852,139.7528,650],[35.673,139.695,620],[35.6852,139.7101,430],[35.715,139.774,420],[35.7,139.574,380],[35.681,139.799,180],[35.0254,135.7621,560],[35.0036,135.7825,260],[35.04,135.774,420],[34.685,135.843,900]],"roads":[[[35.0037,135.73],[35.0037,135.78]],[[35.009,135.735],[35.009,135.782]],[[34.996,135.735],[34.996,135.782]],[[35.017,135.735],[35.017,135.785]],[[34.989,135.74],[34.989,135.778]],[[34.985,135.7595],[35.04,135.7595]],[[34.985,135.769],[35.032,135.769]],[[34.985,135.779],[35.028,135.779]],[[34.985,135.748],[35.04,135.748]]],"rails":[{"pts":[[35.6812,139.7671],[35.6917,139.7709],[35.6984,139.7731],[35.7075,139.7746],[35.7138,139.7773],[35.7215,139.778],[35.7281,139.7707],[35.732,139.7668],[35.7381,139.7608],[35.7365,139.747],[35.7334,139.7393],[35.7318,139.7281],[35.7295,139.7109],[35.7212,139.7065],[35.7126,139.7038],[35.7012,139.7],[35.6896,139.7006],[35.683,139.702],[35.6702,139.7027],[35.658,139.7016],[35.6467,139.7101],[35.634,139.7158],[35.6262,139.7237],[35.6197,139.7286],[35.6285,139.7388],[35.6355,139.7407],[35.6457,139.7476],[35.6554,139.7571],[35.6664,139.7583],[35.675,139.763],[35.6812,139.7671]],"c":"#9bbf7f","w":4},{"pts":[[35.703,139.5796],[35.7046,139.6201],[35.7047,139.6358],[35.7053,139.6497],[35.7056,139.6659],[35.6896,139.7006],[35.6861,139.7302],[35.6996,139.7651],[35.6812,139.7671]],"c":"#e3a56a","w":3},{"pts":[[35.658,139.7016],[35.6614,139.668],[35.668,139.64],[35.703,139.5796]],"w":2.5},{"pts":[[35.658,139.7016],[35.6443,139.699],[35.6287,139.6853],[35.6075,139.6689]],"w":2.5},{"pts":[[35.6285,139.7388],[35.6,139.728],[35.5625,139.716]],"w":2.5},{"pts":[[35.7138,139.7773],[35.7106,139.7966]],"w":2.5},{"pts":[[34.985,135.7],[34.9858,135.7588],[34.99,135.8],[34.985,135.83]],"w":3},{"pts":[[34.9671,135.7707],[34.985,135.7705],[35.0037,135.7722],[35.009,135.7722],[35.0305,135.773]],"c":"#9bbf7f","w":3},{"pts":[[35.0037,135.7722],[35.0037,135.7595],[35.0037,135.73],[35.015,135.678]],"c":"#e3a56a","w":3},{"pts":[[34.9858,135.7588],[34.94,135.77],[34.8,135.79],[34.681,135.82]],"w":2.5}],"stations":[["Tokyo",35.6812,139.7671],["Kanda",35.6917,139.7709],["Akihabara",35.6984,139.7731],["Okachimachi",35.7075,139.7746],["Ueno",35.7138,139.7773],["Uguisudani",35.7215,139.778],["Nippori",35.7281,139.7707],["Nishi-Nippori",35.732,139.7668],["Tabata",35.7381,139.7608],["Komagome",35.7365,139.747],["Sugamo",35.7334,139.7393],["Otsuka",35.7318,139.7281],["Ikebukuro",35.7295,139.7109],["Mejiro",35.7212,139.7065],["Takadanobaba",35.7126,139.7038],["Shin-Okubo",35.7012,139.7],["Shinjuku",35.6896,139.7006],["Yoyogi",35.683,139.702],["Harajuku",35.6702,139.7027],["Shibuya",35.658,139.7016],["Ebisu",35.6467,139.7101],["Meguro",35.634,139.7158],["Gotanda",35.6262,139.7237],["Osaki",35.6197,139.7286],["Shinagawa",35.6285,139.7388],["Takanawa Gateway",35.6355,139.7407],["Tamachi",35.6457,139.7476],["Hamamatsucho",35.6554,139.7571],["Shimbashi",35.6664,139.7583],["Yurakucho",35.675,139.763],["Kichijoji",35.703,139.5796],["Ogikubo",35.7046,139.6201],["Asagaya",35.7047,139.6358],["Koenji",35.7053,139.6497],["Nakano",35.7056,139.6659],["Yotsuya",35.6861,139.7302],["Ochanomizu",35.6996,139.7651],["Shimokitazawa",35.6614,139.668],["Nakameguro",35.6443,139.699],["Jiyugaoka",35.6075,139.6689],["Kamata",35.5625,139.716],["Asakusa",35.7106,139.7966],["Tsukiji",35.6681,139.7727],["Roppongi",35.6628,139.731],["Omotesando",35.6652,139.7123],["Kiyosumi-Shirakawa",35.682,139.799],["Ginza",35.6717,139.765],["Kyoto",34.9858,135.7588],["Gion-Shijo",35.0037,135.7722],["Kawaramachi",35.0037,135.769],["Karasuma",35.0037,135.7595],["Sanjo",35.009,135.7722],["Fushimi-Inari",34.9671,135.7707],["Demachiyanagi",35.0305,135.773],["Arashiyama",35.015,135.678],["Nara",34.681,135.82]],"labels":[["Shinjuku",35.6935,139.708],["Shibuya",35.657,139.694],["Harajuku",35.6725,139.711],["Ginza",35.67,139.764],["Tsukiji",35.663,139.773],["Asakusa",35.715,139.796],["Ueno",35.717,139.77],["Koenji",35.709,139.6497],["Nakano",35.711,139.666],["Shimokitazawa",35.6585,139.668],["Roppongi",35.66,139.731],["Ikebukuro",35.733,139.7109],["Nakameguro",35.641,139.696],["Kiyosumi",35.677,139.803],["Kamata",35.559,139.716],["Jiyugaoka",35.6045,139.6689],["Kichijoji",35.706,139.5796],["Tokyo Bay",35.605,139.83],["Imperial Palace",35.6852,139.7528],["Gion",35.001,135.777],["Downtown",35.0065,135.764],["Kiyomizu",34.994,135.783],["Kyoto Station",34.9825,135.7588],["Fushimi",34.964,135.776],["Ginkakuji",35.029,135.796],["Arashiyama",35.012,135.672],["Kinkakuji",35.042,135.73],["Nara",34.69,135.84],["Kamo River",35.02,135.7745]]},"fixes":[],"dropped":[],"pub":true};
+var CATS = {
+ sushi:["Sushi","#e9776a",'<path d="M3 12c3-5 9-6 14-3l4-2v10l-4-2c-5 3-11 2-14-3z"/><circle cx="8" cy="11.5" r=".8"/>'],
+ ramen:["Ramen & udon","#d9a02b",'<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 4v7M12 3v8M16 5v6"/>'],
+ gyoza:["Gyoza","#d98a45",'<path d="M3 15a9 9 0 0 1 18 0z"/><path d="M7 11l1 2M11 9.5l.5 2.5M15 10l-.5 2.5"/>'],
+ eat:["Restaurants","#e2564f",'<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-3 5-3 8h3v10"/>'],
+ cafe:["Coffee & sweets","#a97b52",'<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10h2a2 2 0 0 1 0 5h-2M8 3v3M12 3v3"/>'],
+ bars:["Bars","#9a7bf0",'<path d="M5 4h14l-7 8zM12 12v7M8 20h8"/>'],
+ vintage:["Vintage","#3fa594",'<path d="M8 4l4 2 4-2 5 4-3 3-2-1v10H8V10l-2 1-3-3z"/>'],
+ bags:["Bags","#dd7fae",'<path d="M5 9h14l1 11H4z"/><path d="M9 9V7a3 3 0 0 1 6 0v2"/>'],
+ markets:["Markets","#5f93d6",'<path d="M4 10l2-6h12l2 6M4 10v10h16V10M4 10h16M9 20v-5h6v5"/>'],
+ culture:["Culture","#7db065",'<path d="M3 6c6 2 12 2 18 0M5 10h14M7 6v15M17 6v15"/>'],
+ stay:["Stay","#b29df2",'<path d="M3 18v-8M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.6"/>']
+};
+function icon(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+CATS[k][2]+'</svg>'; }
+var PIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+
+var P = DATA.places, DAYS = DATA.days, PUB = !!DATA.pub;
+var MUST = PUB ? "Top pick" : "Must";
+var VIEW = { tokyo:{c:[35.681,139.722],z:12,name:"Tokyo"}, kyoto:{c:[35.003,135.772],z:13,name:"Kyoto"} };
+var S = { city:"tokyo", cats:{}, area:"", q:"", booked:false, must:false, day:"", tab:"places", sel:-1 };
+try{ var h=(location.hash||"").replace("#",""); if(h==="kyoto"||h==="tokyo") S.city=h; }catch(e){}
+
+function $(id){ return document.getElementById(id); }
+function el(tag, cls, text){ var n=document.createElement(tag); if(cls) n.className=cls; if(text!=null) n.textContent=text; return n; }
+function has(p,f){ return p.f.indexOf(f)>=0; }
+function dayLabel(k){ for(var i=0;i<DAYS.length;i++) if(DAYS[i][0]===k) return DAYS[i][2]; return k; }
+
+/* ---------- map ---------- */
+var map = L.map("map",{zoomControl:false,attributionControl:true,minZoom:9,maxZoom:18}).setView(VIEW[S.city].c, VIEW[S.city].z);
+L.control.zoom({position:"topright"}).addTo(map);
+map.attributionControl.setPrefix("");
+var base = L.layerGroup().addTo(map);
+(function drawBase(){
+  var B=DATA.base;
+  B.water.forEach(function(w){ L.polygon(w,{stroke:false,fillColor:"#bfd3df",fillOpacity:1,interactive:false}).addTo(base); });
+  B.rivers.forEach(function(r){ L.polyline(r,{color:"#bfd3df",weight:7,lineCap:"round",interactive:false}).addTo(base); });
+  B.parks.forEach(function(k){ L.circle([k[0],k[1]],{radius:k[2],stroke:false,fillColor:"#cfe0c3",fillOpacity:1,interactive:false}).addTo(base); });
+  B.roads.forEach(function(r){ L.polyline(r,{color:"#fbf8f1",weight:5,interactive:false}).addTo(base); });
+  B.rails.forEach(function(r){ L.polyline(r.pts,{color:r.c||"#b9b0a2",weight:r.w||3,opacity:.9,interactive:false}).addTo(base); });
+  B.stations.forEach(function(s){
+    L.circleMarker([s[1],s[2]],{radius:3,color:"#8a8073",weight:1.5,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(base);
+    L.marker([s[1],s[2]],{interactive:false,keyboard:false,icon:L.divIcon({className:"",html:'<div class="slab">'+s[0]+'</div>',iconSize:[0,0]})}).addTo(base);
+  });
+  B.labels.forEach(function(s){
+    L.marker([s[1],s[2]],{interactive:false,keyboard:false,icon:L.divIcon({className:"",html:'<div class="alab">'+s[0]+'</div>',iconSize:[0,0]})}).addTo(base);
+  });
+})();
+/* Street tiles load when the page is hosted on its own domain. Inside Claude remote images are blocked, so the drawn base map stays. */
+(function tryTiles(){
+  var t=new Image();
+  t.onload=function(){
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{maxZoom:19,subdomains:"abcd",attribution:'&copy; OpenStreetMap contributors &copy; CARTO'}).addTo(map);
+    map.removeLayer(base); $("map").classList.add("tiles");
+  };
+  t.onerror=function(){ map.attributionControl.addAttribution("Schematic map. Pins: OpenStreetMap, some approximate."); };
+  t.src="https://a.basemaps.cartocdn.com/rastertiles/voyager/11/1818/806.png";
+})();
+function zc(){ var z=map.getZoom(), m=$("map"); m.classList.toggle("z16",z>=16); m.classList.toggle("z13",z>=13); }
+map.on("zoomend",zc); zc();
+
+var cluster = L.markerClusterGroup({maxClusterRadius:36,disableClusteringAtZoom:15,showCoverageOnHover:false,spiderfyOnMaxZoom:false,
+  iconCreateFunction:function(c){ return L.divIcon({className:"",html:'<div class="clu">'+c.getChildCount()+'</div>',iconSize:[36,36],iconAnchor:[18,18]}); }});
+map.addLayer(cluster);
+var markers = P.map(function(p,i){
+  var cls="pin"+(has(p,"b")?" bk":has(p,"r")?" rq":"");
+  var m=L.marker([p.la,p.lo],{title:p.n,icon:L.divIcon({className:"",html:'<div class="'+cls+'" style="--c:'+CATS[p.c][1]+'">'+icon(p.c)+'<em></em></div>',iconSize:[30,30],iconAnchor:[15,15]})});
+  m.on("add",function(){ var e=m.getElement(); if(e){ e.querySelector("em").textContent=p.n; e.firstChild.classList.toggle("sel",S.sel===i); } });
+  m.on("click",function(){ select(i,true); });
+  return m;
+});
+
+/* ---------- filtering ---------- */
+function inCity(p){ return p.k===S.city; }
+function visible(){
+  var q=S.q.trim().toLowerCase(), anyCat=Object.keys(S.cats).some(function(k){return S.cats[k];});
+  var out=[];
+  P.forEach(function(p,i){
+    if(!inCity(p)) return;
+    if(S.tab==="days" && S.day){ if(p.d.indexOf(S.day)<0) return; out.push(i); return; }
+    if(anyCat && !S.cats[p.c]) return;
+    if(S.area && p.a!==S.area) return;
+    if(S.booked && !(has(p,"b")||has(p,"r"))) return;
+    if(S.must && !has(p,"m")) return;
+    if(q && (p.n+" "+p.h+" "+p.a+" "+p.t+" "+p.w+" "+CATS[p.c][0]).toLowerCase().indexOf(q)<0) return;
+    out.push(i);
+  });
+  return out;
+}
+function rank(p){ return has(p,"b")?0:has(p,"r")?1:has(p,"m")?2:has(p,"p")?3:4; }
+
+function row(i){
+  var p=P[i], b=el("button","row"); b.type="button"; b.style.setProperty("--c",CATS[p.c][1]);
+  var ic=el("span","ic"); ic.innerHTML=icon(p.c);
+  var mid=el("span"), nm=el("span","nm",p.n);
+  if(has(p,"b")) nm.appendChild(el("span","tag b","Booked"));
+  else if(has(p,"r")) nm.appendChild(el("span","tag r","Requested"));
+  else if(has(p,"m")) nm.appendChild(el("span","tag m",MUST));
+  mid.appendChild(nm); mid.appendChild(el("span","sub",p.h+" · "+CATS[p.c][0])); mid.style.display="block"; nm.style.display="block";
+  b.appendChild(ic); b.appendChild(mid); b.appendChild(el("span","dot"));
+  b.addEventListener("click",function(){ select(i,false); });
+  return b;
+}
+
+var current=[];
+function render(){
+  var v=VIEW[S.city];
+  $("cityName").textContent=v.name;
+  $("cTokyo").setAttribute("aria-pressed",S.city==="tokyo"); $("cKyoto").setAttribute("aria-pressed",S.city==="kyoto");
+  var total=P.filter(inCity).length;
+  $("cityCount").textContent=total+" places";
+  // category chips
+  var cats=$("cats"); cats.textContent="";
+  Object.keys(CATS).forEach(function(k){
+    var n=P.filter(function(p){return inCity(p)&&p.c===k;}).length; if(!n) return;
+    var b=el("button","cat"); b.type="button"; b.style.setProperty("--c",CATS[k][1]); b.setAttribute("aria-pressed",!!S.cats[k]);
+    b.innerHTML=icon(k); b.appendChild(document.createTextNode(CATS[k][0]));
+    b.addEventListener("click",function(){ S.cats[k]=!S.cats[k]; S.sel=-1; if(S.tab!=="places") setTab("places"); else render(); });
+    cats.appendChild(b);
+  });
+  // area chips (counts respect category filter)
+  var anyCat=Object.keys(S.cats).some(function(k){return S.cats[k];});
+  var counts={}, order=[];
+  P.forEach(function(p){ if(!inCity(p)) return; if(anyCat&&!S.cats[p.c]) return; if(!(p.a in counts)){counts[p.a]=0;order.push(p.a);} counts[p.a]++; });
+  order.sort(function(a,b){return counts[b]-counts[a];});
+  var ar=$("areas"); ar.textContent="";
+  order.forEach(function(a){
+    var b=el("button","area",a); b.type="button"; b.setAttribute("aria-pressed",S.area===a); b.appendChild(el("b",null,counts[a]));
+    b.addEventListener("click",function(){ S.area=(S.area===a?"":a); S.sel=-1; render(); if(S.area) fit(); });
+    ar.appendChild(b);
+  });
+  $("fBooked").setAttribute("aria-pressed",S.booked); $("fMust").setAttribute("aria-pressed",S.must);
+
+  current=visible().sort(function(a,b){ return rank(P[a])-rank(P[b]) || a-b; });
+  $("grabCount").textContent=current.length+" places";
+  cluster.clearLayers(); cluster.addLayers(current.map(function(i){return markers[i];}));
+
+  if(S.tab==="places"){
+    var list=$("list"); list.textContent="";
+    current.forEach(function(i){ if(i!==S.sel) list.appendChild(row(i)); });
+    if(!current.length) list.appendChild(el("p","empty","Nothing matches. Clear the search or a filter."));
+    renderDetail($("detail"));
+  }
+  if(S.tab==="days") renderDays();
+}
+
+function renderDetail(host){
+  host.textContent=""; if(S.sel<0) return;
+  var i=S.sel, p=P[i], d=el("div","detail"); d.style.setProperty("--c",CATS[p.c][1]);
+  var dh=el("div","dh"), k=el("span","k"); k.innerHTML=icon(p.c); k.appendChild(document.createTextNode(CATS[p.c][0]));
+  dh.appendChild(k); dh.appendChild(el("span",null,"· "+p.h)); dh.appendChild(el("span","sp"));
+  var nav=el("div","nav");
+  [["‹","Previous place",-1],["›","Next place",1],["×","Close",0]].forEach(function(a){
+    var b=el("button",null,a[0]); b.type="button"; b.setAttribute("aria-label",a[1]);
+    b.addEventListener("click",function(){
+      if(!a[2]){ S.sel=-1; render(); return; }
+      var at=current.indexOf(i); if(at<0||!current.length) return;
+      select(current[(at+a[2]+current.length)%current.length],false);
+    });
+    nav.appendChild(b);
+  });
+  dh.appendChild(nav); d.appendChild(dh);
+  var h=el("h2",null,p.n);
+  if(has(p,"b")) h.appendChild(el("span","tag b","Booked")); else if(has(p,"r")) h.appendChild(el("span","tag r","Requested")); else if(has(p,"m")) h.appendChild(el("span","tag m",MUST));
+  d.appendChild(h);
+  d.appendChild(el("p",null,p.t));
+  if(p.w){ var w=el("div","when"); w.appendChild(el("b",null,"When and how")); w.appendChild(document.createTextNode(p.w)); d.appendChild(w); }
+  var meta=el("div","meta");
+  if(!PUB) p.d.forEach(function(x){ meta.appendChild(el("span","chip day",dayLabel(x))); });
+  if(has(p,"p")) meta.appendChild(el("span","chip","Your field plan"));
+  if(has(p,"d")) meta.appendChild(el("span","chip","Japan Brainstorm doc"));
+  if(has(p,"t")) meta.appendChild(el("span","chip","Tourist-heavy"));
+  d.appendChild(meta);
+  var a=el("a","go"); a.target="_blank"; a.rel="noopener"; a.innerHTML=PIN; a.appendChild(document.createTextNode("Open in Google Maps"));
+  a.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(p.n.replace(/\s*\(.*?\)/g,"")+" "+p.h+" "+(p.k==="kyoto"?(p.a.indexOf("Nara")===0?"Nara":"Kyoto"):"Tokyo"));
+  d.appendChild(a);
+  if(p.x) d.appendChild(el("p","approx","The pin sits in the middle of "+p.h+". Google Maps has the exact door."));
+  host.appendChild(d);
+}
+
+function padBottom(){ return window.innerWidth>=960 ? 0 : $("sheet").getBoundingClientRect().height; }
+function select(i,fromMap){
+  var prev=S.sel; S.sel=i; var p=P[i];
+  if(S.tab==="about") setTab("places",true);
+  if(window.innerWidth<960 && $("sheet").dataset.h==="peek") $("sheet").dataset.h="half";
+  render();
+  [prev,i].forEach(function(j){ if(j>=0){ var e=markers[j].getElement(); if(e) e.firstChild.classList.toggle("sel",j===S.sel); } });
+  $("body").scrollTop=0;
+  setTimeout(function(){
+    var z=Math.max(map.getZoom(),16);
+    map.fitBounds(L.latLngBounds([p.la,p.lo],[p.la,p.lo]),{maxZoom:z,paddingTopLeft:[20,110],paddingBottomRight:[20,padBottom()+20]});
+  },fromMap?0:240);
+}
+function fit(){
+  if(!current.length) return;
+  var b=L.latLngBounds(current.map(function(i){return [P[i].la,P[i].lo];}));
+  map.fitBounds(b,{maxZoom:15,paddingTopLeft:[30,120],paddingBottomRight:[30,padBottom()+30]});
+}
+
+/* ---------- days ---------- */
+function renderDays(){
+  var g=$("dayGrid"); g.textContent="";
+  DAYS.forEach(function(d){
+    var city=(d[0]==="31"||d[0]==="1")?"kyoto":"tokyo";
+    var b=el("button","day"); b.type="button"; b.setAttribute("aria-pressed",S.day===d[0]);
+    b.appendChild(el("small",null,d[1])); b.appendChild(el("strong",null,d[2])); b.appendChild(el("span",null,d[3]));
+    var lv=el("i","l"+d[4]); lv.title=["","Mostly open","Some closures","Heavy closures"][d[4]]; b.appendChild(lv);
+    b.addEventListener("click",function(){ S.day=d[0]; S.sel=-1; S.city=city; render(); fit(); });
+    g.appendChild(b);
+  });
+  var host=$("dayBody"); host.textContent="";
+  var d=null; DAYS.forEach(function(x){ if(x[0]===S.day) d=x; });
+  if(!d){ host.appendChild(el("p","empty","Pick a day to see its plan and its pins.")); return; }
+  var box=el("div","plan"); box.appendChild(el("h3",null,d[1]+" "+d[2]+": "+d[3])); box.appendChild(el("p",null,d[5])); host.appendChild(box);
+  var det=el("div"); host.appendChild(det); renderDetail(det);
+  host.appendChild(el("div","lbl",current.length+" places that fit this day"));
+  current.forEach(function(i){ if(i!==S.sel) host.appendChild(row(i)); });
+}
+
+/* ---------- about ---------- */
+function renderAbout(){
+  if(PUB){
+    var apn=P.filter(function(p){return p.x;}).length;
+    $("vAbout").innerHTML='<h3 style="margin-top:4px">Tokyo and Kyoto, by map</h3><p>'+P.length+' places picked for one kind of trip: vintage shops, serious sushi, ramen, gyoza, coffee, markets and small bars, with as few tourist stops as possible.</p>'+
+    '<h3>Reading the map</h3><ul><li>Top pick marks the places a day is worth building around.</li><li>Tourist-heavy marks the famous stops that draw crowds.</li><li>Every card opens the place in Google Maps.</li>'+(apn?'<li>'+apn+' pins sit in the middle of their neighborhood until they are matched to an exact address. The card says so.</li>':'')+'</ul>'+
+    '<h3>New Year edition</h3><ul><li>Opening notes were researched for late December 2026 and early January 2027. Many independents close Dec 29 to Jan 3.</li><li>Notes that say last year describe what a place did the previous New Year. Check before you go.</li></ul>';
+    return;
+  }
+  var v=$("vAbout"), n=P.length, both=P.filter(function(p){return has(p,"p")&&has(p,"d");}).length;
+  var plan=P.filter(function(p){return has(p,"p");}).length, doc=P.filter(function(p){return has(p,"d");}).length;
+  var ap=P.filter(function(p){return p.x;}).length;
+  v.innerHTML='<h3 style="margin-top:4px">What this is</h3><p>One map for the Dec 25 to Jan 5 trip. It merges your Tokyo New Year Field Plan with every usable place in the Japan Brainstorm doc and its linked sheet.</p>'+
+  '<h3>Reading the map</h3><ul><li>A green ring is booked. A gold ring is requested and waiting on a reply.</li><li>Must marks what you asked for by name or what anchors a day.</li><li>Tourist-heavy marks doc places that cut against your no-tourist rule.</li><li>'+ap+' pins sit in the middle of their neighborhood because no exact point was found. Each card says so, and Open in Google Maps finds the door.</li><li>Inside Claude the base map is a drawn schematic: rail lines, rivers and parks. Hosted on your own domain, the same file loads full street tiles.</li></ul>'+
+  '<h3>Fixed from the doc</h3><ul>'+DATA.fixes.map(function(x){return "<li>"+x+"</li>";}).join("")+'</ul>'+
+  '<h3>Left off the map</h3><ul>'+DATA.dropped.map(function(x){return "<li>"+x+"</li>";}).join("")+'</ul>'+
+  '<h3>Keep in mind</h3><ul><li>The doc was written for a late November trip. None of its places were checked for New Year hours, and many independents close Dec 29 to Jan 3.</li><li>Bookings and timed releases still live in the Tokyo New Year Field Plan.</li></ul>';
+}
+
+/* ---------- wiring ---------- */
+function setTab(t,quiet){
+  S.tab=t;
+  [["places","tPlaces","vPlaces"],["days","tDays","vDays"],["about","tAbout","vAbout"]].forEach(function(x){
+    $(x[1]).setAttribute("aria-selected",x[0]===t); $(x[2]).classList.toggle("on",x[0]===t);
+  });
+  if(!quiet) render();
+}
+$("tPlaces").addEventListener("click",function(){ setTab("places"); });
+$("tDays").addEventListener("click",function(){ S.sel=-1; setTab("days"); });
+$("tAbout").addEventListener("click",function(){ setTab("about"); });
+function setCity(c){ S.city=c; S.area=""; S.sel=-1; S.day=""; render(); map.setView(VIEW[c].c,VIEW[c].z); try{ history.replaceState(null,"","#"+c); }catch(e){} }
+$("cTokyo").addEventListener("click",function(){ setCity("tokyo"); });
+$("cKyoto").addEventListener("click",function(){ setCity("kyoto"); });
+$("q").addEventListener("input",function(e){ S.q=e.target.value; S.sel=-1; render(); });
+$("fBooked").addEventListener("click",function(){ S.booked=!S.booked; S.sel=-1; render(); if(S.booked) fit(); });
+$("fMust").addEventListener("click",function(){ S.must=!S.must; S.sel=-1; render(); if(S.must) fit(); });
+(function grab(){
+  var sh=$("sheet"), g=$("grab"), order=["peek","half","full"], y0=null, moved=false;
+  g.addEventListener("click",function(){ if(moved){moved=false;return;} sh.dataset.h=order[(order.indexOf(sh.dataset.h)+1)%3]; });
+  g.addEventListener("pointerdown",function(e){ y0=e.clientY; moved=false; g.setPointerCapture(e.pointerId); });
+  g.addEventListener("pointerup",function(e){
+    if(y0==null) return; var dy=e.clientY-y0; y0=null;
+    if(Math.abs(dy)<24) return; moved=true;
+    var at=order.indexOf(sh.dataset.h); sh.dataset.h=order[Math.max(0,Math.min(2,at+(dy<0?1:-1)))];
+  });
+})();
+window.addEventListener("resize",function(){ map.invalidateSize(); });
+if(PUB){ $("tDays").style.display="none"; $("fBooked").style.display="none"; document.querySelector(".tabs").style.gridTemplateColumns="repeat(2,1fr)"; $("fMust").textContent="Top picks"; $("fMust").title="Top picks only"; }
+renderAbout(); render();
+setTimeout(function(){ map.invalidateSize(); },60);
+</script>
+</body>
+</html>
