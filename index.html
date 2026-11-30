@@ -1184,8 +1184,10 @@ function pick(i,scrollCaro,pan){
 }
 function fit(){
   if(!current.length) return;
-  var pd=mapPad();
-  map.fitBounds(L.latLngBounds(current.map(function(i){return [P[i].la,P[i].lo];})),{maxZoom:15,paddingTopLeft:pd.tl,paddingBottomRight:pd.br});
+  var pd=mapPad(), v=VIEW[S.city], b;
+  if(!anyCat()&&!S.area&&!S.q.trim()){ var dy=S.city==="tokyo"?.04:.028, dx=S.city==="tokyo"?.055:.03; b=L.latLngBounds([v.c[0]-dy,v.c[1]-dx],[v.c[0]+dy,v.c[1]+dx]); }
+  else b=L.latLngBounds(current.map(function(i){return [P[i].la,P[i].lo];}));
+  map.fitBounds(b,{maxZoom:15,paddingTopLeft:pd.tl,paddingBottomRight:pd.br});
 }
 (function caroWatch(){
   var c=$("caro"), t=null;
