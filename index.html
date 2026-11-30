@@ -1178,7 +1178,7 @@ function setTab(t,quiet){
 $("tPlaces").addEventListener("click",function(){ setTab("places"); });
 $("tDays").addEventListener("click",function(){ S.sel=-1; setTab("days"); });
 $("tAbout").addEventListener("click",function(){ setTab("about"); });
-function setCity(c){ S.city=c; S.area=""; S.sel=-1; S.day=""; render(); map.setView(VIEW[c].c,VIEW[c].z); setTimeout(fit,60); try{ history.replaceState(null,"","#"+c); }catch(e){} }
+function setCity(c){ S.city=c; S.area=""; S.sel=-1; S.day=""; S.cats={}; S.q=""; S.must=false; S.booked=false; var sq=document.querySelector("input[type=search],#q"); if(sq) sq.value=""; render(); map.setView(VIEW[c].c,VIEW[c].z); setTimeout(fit,60); try{ history.replaceState(null,"","#"+c); }catch(e){} }
 $("cTokyo").addEventListener("click",function(){ setCity("tokyo"); });
 $("cKyoto").addEventListener("click",function(){ setCity("kyoto"); });
 $("q").addEventListener("input",function(e){ S.q=e.target.value; S.sel=-1; render(); });
