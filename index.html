@@ -940,8 +940,7 @@ function loadScript(src){ return new Promise(function(ok,no){ var s=document.cre
 (function tryTiles(){
   if(!DATA.gkey){ osmTiles(); return; }
   window.gm_authFailure=function(){ GREADY=null; osmTiles(); };
-  window.__gmInit=function(){};
-  GREADY=loadScript("https://maps.googleapis.com/maps/api/js?key="+DATA.gkey+"&v=weekly&libraries=places&loading=async&callback=__gmInit")
+  GREADY=new Promise(function(ok,no){ window.__gmInit=ok; loadScript("https://maps.googleapis.com/maps/api/js?key="+DATA.gkey+"&v=weekly&libraries=places&loading=async&callback=__gmInit").catch(no); })
    .then(function(){ return google.maps.importLibrary("maps"); })
    .then(function(){ return loadScript("https://unpkg.com/leaflet.gridlayer.googlemutant@0.14.1/dist/Leaflet.GoogleMutant.js"); })
    .then(function(){
