@@ -9,6 +9,9 @@
 <title>Tokyo and Kyoto Map Guide: Vintage, Sushi, Ramen, Gyoza and Bars</title>
 <meta name="description" content="A map of 243 picked places in Tokyo and Kyoto: vintage shops, sushi counters, ramen, gyoza, coffee, small bars and markets, with New Year opening notes.">
 <meta name="theme-color" content="#ffffff">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="canonical" href="https://tokyoandkyoto.com/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Tokyo and Kyoto">
@@ -151,6 +154,19 @@ body[data-tab="map"] .msheet{display:flex}
 .mc .ch{font-size:12.5px;margin-top:5px}
 .mc .ch span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
+/* locate button, toast, my location dot */
+.loc{position:fixed;z-index:19;right:14px;top:calc(var(--sat) + 172px);width:46px;height:46px;border-radius:50%;background:#fff;display:none;place-items:center;box-shadow:0 4px 16px rgba(60,40,20,.2);color:#3b3936}
+.loc svg{width:22px;height:22px}
+.loc.on{color:var(--blue)}
+.loc.busy svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+body[data-tab="map"] .loc{display:grid}
+.toast{position:fixed;z-index:70;left:50%;top:calc(var(--sat) + 14px);transform:translate(-50%,-160%);background:var(--ink);color:#fff;font-size:14px;font-weight:600;padding:11px 16px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.3);transition:transform .3s cubic-bezier(.2,.85,.25,1);max-width:88vw;text-align:center}
+.toast.on{transform:translate(-50%,0)}
+.me{width:20px;height:20px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 0 0 7px rgba(10,122,255,.2),0 2px 6px rgba(0,0,0,.35)}
+.pbtn.sh{right:64px}
+.pbtn.sh svg{fill:none;stroke:var(--ink);stroke-width:2}
+
 /* tab bar */
 .tabbar{position:fixed;z-index:40;left:0;right:0;bottom:0;height:calc(var(--tab-h) + var(--sab));padding-bottom:var(--sab);display:grid;grid-template-columns:repeat(4,1fr);background:rgba(255,255,255,.96);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
 .tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;font-weight:650;color:#8a8782}
@@ -213,6 +229,7 @@ body[data-tab="map"] .msheet{display:flex}
 .alab,.slab{display:none}
 
 @media (min-width:900px){
+  .loc{display:grid!important;left:auto;right:16px;top:16px}
   #map{left:var(--col)}
   .hdr{right:auto;width:var(--col);border-bottom:1px solid var(--line);background:var(--bg)!important;pointer-events:auto!important}
   .view{right:auto;width:var(--col);border-right:1px solid var(--line)}
@@ -913,6 +930,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </main>
 <main class="view about" id="vAbout"></main>
 
+<button type="button" class="loc" id="loc" aria-label="Show places near me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L3 10.500l7.500 3 3 7.500z"/></svg></button>
+<div class="toast" id="toast" role="status"></div>
 <button type="button" class="fab" id="fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Map</button>
 <div class="msheet" id="msheet">
   <button type="button" class="grabber" id="grabber" aria-label="Show or hide the place cards"><i></i></button>
@@ -958,7 +977,10 @@ var HEART='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500s-7.50
 var P = DATA.places;
 var VIEW = { tokyo:{c:[35.681,139.722],z:12,name:"Tokyo"}, kyoto:{c:[35.003,135.772],z:13,name:"Kyoto"} };
 var S = { city:"tokyo", cats:{}, area:"", q:"", tab:"map", sel:-1, open:-1 };
-try{ var h0=(location.hash||"").replace("#",""); if(h0==="kyoto"||h0==="tokyo") S.city=h0; }catch(e){}
+function slug(s){ return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/&/g," and ").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""); }
+var SLUG={}; P.forEach(function(p,i){ var s=slug(p.n)||("place-"+i); if(s in SLUG||s==="tokyo"||s==="kyoto") s=s+"-"+slug(p.h); p.s=s; SLUG[s]=i; });
+var DEEP=-1;
+try{ var h0=decodeURIComponent((location.hash||"").replace("#","")); if(h0==="kyoto"||h0==="tokyo") S.city=h0; else if(h0 in SLUG){ DEEP=SLUG[h0]; S.city=P[DEEP].k; } }catch(e){}
 function wide(){ return window.innerWidth>=900; }
 
 function $(id){ return document.getElementById(id); }
@@ -1102,13 +1124,17 @@ function visible(){
   return out;
 }
 function rank(p){ return has(p,"m")?0:1; }
+var ME=null;
+function distM(p){ var x=(p.lo-ME.lng)*Math.cos((p.la+ME.lat)/2*Math.PI/180)*111320, y=(p.la-ME.lat)*110570; return Math.sqrt(x*x+y*y); }
+function meHere(){ if(!ME) return false; var v=VIEW[S.city]; return Math.abs(ME.lat-v.c[0])<.6&&Math.abs(ME.lng-v.c[1])<.7; }
+function walk(p){ var d=distM(p)*1.3, m=Math.max(1,Math.round(d/80)); return m<=45?m+" min walk":(d/1000).toFixed(1)+" km"; }
 
 /* ---------- cards ---------- */
 var PINI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.800 7 11 7 11z"/><circle cx="12" cy="10" r="2.500"/></svg>';
 function meta(p,rt,full){
   var m=el("span","cm"), n=el("span","cn"); n.appendChild(el("span",null,p.n)); n.appendChild(rt); m.appendChild(n);
   var c=el("span","cp"); c.innerHTML=icon(p.c); c.appendChild(document.createTextNode(CATS[p.c][0])); m.appendChild(c);
-  var h=el("span","ch"); h.innerHTML=PINI; h.appendChild(el("span",null,p.h)); m.appendChild(h);
+  var h=el("span","ch"); h.innerHTML=PINI; h.appendChild(el("span",null,p.h+(meHere()?" · "+walk(p):""))); m.appendChild(h);
   if(full) m.appendChild(el("span","ct",p.t));
   return m;
 }
@@ -1153,7 +1179,8 @@ function render(){
     ar.appendChild(b);
   });
 
-  current=visible().sort(function(a,b){ return rank(P[a])-rank(P[b]) || a-b; });
+  var near=meHere();
+  current=visible().sort(function(a,b){ return near?distM(P[a])-distM(P[b]):(rank(P[a])-rank(P[b]) || a-b); });
   if(current.indexOf(S.sel)<0) S.sel=-1;
   var label=current.length+(current.length===1?" place":" places")+" in "+(S.area||v.name);
   $("count").textContent=label; $("mcount").textContent=current.length+(current.length===1?" place":" places");
@@ -1209,12 +1236,14 @@ function fit(){
 })();
 
 /* ---------- place page ---------- */
-function openPlace(i){
+function openPlace(i,noPush){
   var p=P[i], host=$("place"); S.open=i; host.textContent=""; host.style.setProperty("--c",CATS[p.c][1]);
   var hero=el("div","hero"), ic=el("span","ico"); ic.innerHTML=icon(p.c); hero.appendChild(ic);
   var img=el("img"); img.alt=p.n; hero.appendChild(img); var at=el("span","gat"); hero.appendChild(at);
   var x=el("button","pbtn x"); x.type="button"; x.setAttribute("aria-label","Close"); x.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>'; x.addEventListener("click",closePlace); hero.appendChild(x);
   hero.appendChild(heartBtn(p,"pbtn s"));
+  var sb=el("button","pbtn sh"); sb.type="button"; sb.setAttribute("aria-label","Share "+p.n); sb.innerHTML='<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7.500 7.500L12 3l4.500 4.500M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+  sb.addEventListener("click",function(){ sharePlace(p); }); hero.appendChild(sb);
   host.appendChild(hero);
   var gr=el("div","grow");
   want(p,{img:img,cb:function(o){ if(S.open!==i) return; if(o.a) at.textContent="Photo: "+o.a; if(o.r&&!gr.querySelector("b")){ var s3=el("span",null,"("+(o.n||0).toLocaleString()+" on Google)"); gr.insertBefore(s3,gr.firstChild); gr.insertBefore(el("span","gst","★"),s3); gr.insertBefore(el("b",null,o.r.toFixed(1)),gr.firstChild); } }});
@@ -1237,12 +1266,18 @@ function openPlace(i){
   $("pGo").href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(p.n.replace(/\s*\(.*?\)/g,"")+" "+p.h+" "+cityOf(p))+(p.g?"&query_place_id="+p.g:"");
   host.scrollTop=0; host.classList.add("open"); host.setAttribute("aria-hidden","false"); $("pact").classList.add("open");
   if(wide()) pick(i,false,true);
-  try{ history.pushState({place:i},""); }catch(e){}
+  try{ if(noPush) history.replaceState({deep:1},"","#"+p.s); else history.pushState({place:i},"","#"+p.s); }catch(e){}
+}
+function toast(msg){ var t=$("toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(function(){ t.classList.remove("on"); },2600); }
+function sharePlace(p){
+  var url=location.origin+location.pathname+"#"+p.s, d={title:p.n,text:p.n+" in "+p.h+", "+cityOf(p),url:url};
+  if(navigator.share){ navigator.share(d).catch(function(){}); return; }
+  try{ navigator.clipboard.writeText(url).then(function(){ toast("Link copied"); },function(){ toast(url); }); }catch(e){ toast(url); }
 }
 function closePlace(fromPop){
   if(S.open<0) return; S.open=-1;
   $("place").classList.remove("open"); $("place").setAttribute("aria-hidden","true"); $("pact").classList.remove("open");
-  if(fromPop!==true){ try{ if(history.state&&history.state.place!=null) history.back(); }catch(e){} }
+  if(fromPop!==true){ try{ if(history.state&&history.state.place!=null) history.back(); else history.replaceState(null,"","#"+S.city); }catch(e){} }
 }
 window.addEventListener("popstate",function(){ closePlace(true); });
 document.addEventListener("keydown",function(e){ if(e.key==="Escape") closePlace(); });
@@ -1325,7 +1360,29 @@ $("cKyoto").addEventListener("click",function(){ setCity("kyoto"); });
 var qt=null;
 $("q").addEventListener("input",function(e){ S.q=e.target.value; S.sel=-1; clearTimeout(qt); qt=setTimeout(function(){ if(S.tab==="saved"||S.tab==="about") setTab("explore"); render(); fit(); },160); });
 window.addEventListener("resize",function(){ map.invalidateSize(); hdrSpace(); if(S.tab==="map") setSheet(SH.state); if(wide()&&S.tab==="map") setTab("explore"); });
+var meMarker=null;
+$("loc").addEventListener("click",function(){
+  var b=$("loc");
+  if(!navigator.geolocation){ toast("Location is not available in this browser"); return; }
+  b.classList.add("busy");
+  navigator.geolocation.getCurrentPosition(function(pos){
+    b.classList.remove("busy");
+    ME={lat:pos.coords.latitude,lng:pos.coords.longitude};
+    if(!meMarker){ meMarker=L.marker([ME.lat,ME.lng],{interactive:false,keyboard:false,zIndexOffset:1000,icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[20,20],iconAnchor:[10,10]})}).addTo(map); } else meMarker.setLatLng([ME.lat,ME.lng]);
+    var other=S.city==="tokyo"?"kyoto":"tokyo";
+    if(!meHere()){ var keep=S.city; S.city=other; var there=meHere(); S.city=keep; if(there){ setCity(other); } }
+    if(!meHere()){ b.classList.remove("on"); toast("You are not in Tokyo or Kyoto right now. Nearest-first turns on when you are."); render(); return; }
+    b.classList.add("on"); S.sel=-1; render(); $("caro").scrollLeft=0; $("vExplore").scrollTop=0;
+    var pts=[[ME.lat,ME.lng]].concat(current.slice(0,6).map(function(i){return [P[i].la,P[i].lo];})), pd=mapPad();
+    map.fitBounds(L.latLngBounds(pts),{maxZoom:16,paddingTopLeft:pd.tl,paddingBottomRight:pd.br});
+    toast("Sorted by distance from you");
+  },function(err){
+    b.classList.remove("busy");
+    toast(err&&err.code===1?"Location is blocked. Allow it for this site in your browser settings.":"Could not find your location. Try again.");
+  },{enableHighAccuracy:true,timeout:12000,maximumAge:30000});
+});
 renderAbout(); render(); setTab(wide()?"explore":"map");
+if(DEEP>=0) setTimeout(function(){ openPlace(DEEP,true); pick(DEEP,true,false); },150);
 setTimeout(function(){ map.invalidateSize(); hdrSpace(); fit(); },80);
 </script>
 </body>
