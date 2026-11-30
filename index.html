@@ -911,11 +911,11 @@ var base = L.layerGroup().addTo(map);
 (function tryTiles(){
   var t=new Image();
   t.onload=function(){
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{maxZoom:19,subdomains:"abcd",attribution:'&copy; OpenStreetMap contributors &copy; CARTO'}).addTo(map);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
     map.removeLayer(base); $("map").classList.add("tiles");
   };
   t.onerror=function(){ map.attributionControl.addAttribution("Schematic map. Pins: OpenStreetMap, some approximate."); };
-  t.src="https://a.basemaps.cartocdn.com/rastertiles/voyager/11/1818/806.png";
+  t.src="https://tile.openstreetmap.org/11/1818/806.png";
 })();
 function zc(){ var z=map.getZoom(), m=$("map"); m.classList.toggle("z16",z>=16); m.classList.toggle("z13",z>=13); }
 map.on("zoomend",zc); zc();
