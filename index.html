@@ -77,7 +77,8 @@ body[data-tab="explore"] .hdr,body[data-tab="saved"] .hdr,body[data-tab="about"]
 body[data-tab="saved"] .cats,body[data-tab="about"] .cats{display:none}
 body[data-tab="about"] .hrow .search{visibility:hidden}
 body[data-tab="map"] .hdr{background:linear-gradient(rgba(255,255,255,.82),rgba(255,255,255,.55) 45%,rgba(255,255,255,0));pointer-events:none}
-body[data-tab="map"] .hdr>*{pointer-events:auto}
+body[data-tab="map"] .cats,body[data-tab="map"] .search,body[data-tab="map"] .seg{pointer-events:auto}
+body[data-tab="map"] .cats{width:max-content;max-width:100%}
 
 /* views */
 .view{position:fixed;z-index:10;left:0;right:0;top:0;bottom:calc(var(--tab-h) + var(--sab));background:var(--bg);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:none;padding:0 14px 90px}
@@ -126,7 +127,10 @@ body[data-tab="explore"] .fab{display:flex}
 /* map sheet */
 .msheet{position:fixed;z-index:20;left:0;right:0;bottom:calc(var(--tab-h) + var(--sab));display:none;background:var(--bg);border-radius:26px 26px 0 0;box-shadow:0 -8px 30px rgba(60,40,20,.18);padding:0 0 12px}
 body[data-tab="map"] .msheet{display:block}
-.grabber{display:block;width:100%;padding:9px 0 6px}
+.grabber{display:block;width:100%;padding:10px 0 8px;touch-action:none;cursor:grab}
+.mhead{touch-action:none}
+.msheet.min .caro{display:none}
+.msheet.min{padding-bottom:4px}
 .grabber i{display:block;width:44px;height:5px;border-radius:3px;background:#d6d2cb;margin:0 auto}
 .mhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:2px 18px 10px}
 .mhead h2{font-family:var(--serif);font-size:24px;font-weight:800;letter-spacing:-.01em;margin:0;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -135,7 +139,7 @@ body[data-tab="map"] .msheet{display:block}
 .caro::-webkit-scrollbar{display:none}
 .mc{flex:none;width:168px;scroll-snap-align:start;scroll-margin-left:16px;text-align:left;background:var(--bg);border-radius:18px;box-shadow:0 2px 12px rgba(60,40,20,.14);border:2px solid transparent;overflow:hidden}
 .mc.on{border-color:var(--c)}
-.mc .ph{aspect-ratio:4/3;border-radius:0}
+.mc .ph{aspect-ratio:16/10;border-radius:0}
 .mc .ph .ico svg{width:34px;height:34px}
 .mc .cm{padding:9px 10px 11px}
 .mc .cn{font-size:16px;display:block}
@@ -887,7 +891,6 @@ svg.leaflet-image-layer.leaflet-interactive path {
     <label class="search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
       <input type="search" id="q" placeholder="Search places" aria-label="Search places" autocomplete="off">
-      <span class="fsep" aria-hidden="true"></span><span class="flag" aria-hidden="true"><i></i></span>
     </label>
     <div class="seg" role="group" aria-label="City">
       <button type="button" id="cTokyo" aria-pressed="true">Tokyo</button>
@@ -911,7 +914,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
 <button type="button" class="fab" id="fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Map</button>
 <div class="msheet" id="msheet">
-  <button type="button" class="grabber" id="grabber" aria-label="Open the full list"><i></i></button>
+  <button type="button" class="grabber" id="grabber" aria-label="Show or hide the place cards"><i></i></button>
   <div class="mhead"><h2 id="mtitle"></h2><span id="mcount"></span></div>
   <div class="caro" id="caro" aria-label="Places on the map"></div>
 </div>
@@ -1178,6 +1181,7 @@ function renderSaved(){
 function mapPad(){ return wide()?{tl:[40,40],br:[40,40]}:{tl:[30,200],br:[30,($("msheet").offsetHeight||300)+40]}; }
 var quiet=0;
 function pick(i,scrollCaro,pan){
+  if(window.sheetOpen) sheetOpen();
   S.sel=i; markSel(); var p=P[i];
   if(scrollCaro){ var c=document.querySelector('.mc[data-i="'+i+'"]'); if(c){ quiet=Date.now()+700; $("caro").scrollTo({left:c.offsetLeft-16,behavior:"smooth"}); } }
   if(pan){ var pd=mapPad(); map.fitBounds(L.latLngBounds([p.la,p.lo],[p.la,p.lo]),{maxZoom:Math.max(map.getZoom(),16),paddingTopLeft:pd.tl,paddingBottomRight:pd.br}); }
@@ -1265,7 +1269,16 @@ $("tabMap").addEventListener("click",function(){ setTab("map"); });
 $("tabSaved").addEventListener("click",function(){ setTab("saved"); });
 $("tabAbout").addEventListener("click",function(){ setTab("about"); });
 $("fab").addEventListener("click",function(){ setTab("map"); });
-$("grabber").addEventListener("click",function(){ setTab("explore"); });
+(function sheetDrag(){
+  var sh=$("msheet"), y0=null, moved=false;
+  function set(min){ if(sh.classList.contains("min")===min) return; sh.classList.toggle("min",min); setTimeout(function(){ map.invalidateSize(); },30); }
+  window.sheetOpen=function(){ set(false); };
+  [$("grabber"),sh.querySelector(".mhead")].forEach(function(h){
+    h.addEventListener("pointerdown",function(e){ y0=e.clientY; moved=false; try{ h.setPointerCapture(e.pointerId); }catch(x){} });
+    h.addEventListener("pointerup",function(e){ if(y0==null) return; var dy=e.clientY-y0; y0=null; if(Math.abs(dy)>18){ moved=true; set(dy>0); } });
+    h.addEventListener("click",function(){ if(moved){ moved=false; return; } set(!sh.classList.contains("min")); });
+  });
+})();
 function setCity(c){
   S.city=c; S.area=""; S.sel=-1; S.cats={}; S.q=""; $("q").value="";
   render(); hdrSpace(); map.setView(VIEW[c].c,VIEW[c].z); setTimeout(fit,60); $("vExplore").scrollTop=0;
